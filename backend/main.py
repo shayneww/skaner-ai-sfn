@@ -3,6 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import os
 
+from fastapi import UploadFile, File
+from yolo_ai import detect_objects_from_bytes
+
 load_dotenv()
 
 app = FastAPI(
@@ -30,4 +33,13 @@ async def root():
 async def get_server_status():
     return {
         "status" : "React widzi serwer"
+    }
+
+@app.post("/api/detect")
+async def detect(file: UploadFile = File(...)):
+    image_bytes = await file.read()
+    detections = detect_objects_from_bytes(image_bytes)
+
+    return {
+        "detections": detections
     }
