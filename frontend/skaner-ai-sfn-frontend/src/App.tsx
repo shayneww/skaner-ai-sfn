@@ -9,14 +9,21 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
 
-  const [screen, setScreen] = useState<"menu" | "camera" | "countdown" | "scanning" | "result">("menu");
-  const [countdown, setCountdown] = useState(3);
+  const [autoStatus, setAutoStatus] = useState<string>("Oczekuję na przedmiot...");
+  const previousFrameRef = useRef<Uint8ClampedArray | null>(null);
+  const hasMovedRef = useRef<boolean>(false);
+  const countdownStartRef = useRef<number | null>(null);
+  const isPausedRef = useRef<boolean>(false);
 
   useEffect(() => {
     const fetchServerStatus = async () => {
-      const response = await fetch("http://localhost:8000/api/status");
-      const jsonRes = await response.json();
-      setServerStatus(jsonRes.status);
+      try {
+        const response = await fetch("http://localhost:8000/api/status");
+        const jsonRes = await response.json();
+        setServerStatus(jsonRes.status);
+      } catch (e) {
+         setServerStatus("Błąd połączenia z serwerem");
+      }
     };
 
     fetchServerStatus();
@@ -40,44 +47,132 @@ export default function App() {
     startCamera();
   }, []);
 
-  const capturePhoto = () => {
+  const handleScan = async (imageDataRaw?: string) => {
+    const targetImage = imageDataRaw || capturedImage;
+
+    if (!targetImage) {
+      alert("Najpierw zrób zdjęcie");
+      return;
+    }
+
+    try {
+      const blob = await fetch(targetImage).then((res) => res.blob());
+      const formData = new FormData();
+      formData.append("file", blob, "capture.jpg");
+
+      const response = await fetch("http://localhost:8000/api/detect", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+      setResult(data);
+    } catch (error) {
+      console.error("Błąd podczas skanowania:", error);
+      setAutoStatus("Błąd skanowania!");
+    }
+  };
+
+  const capturePhoto = (): string | null => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
-    if (!video || !canvas) return;
+    if (!video || !canvas) return null;
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return null;
 
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     const imageData = canvas.toDataURL("image/jpeg");
-    setCapturedImage(imageData);
+    setCapturedImage(imageData); 
     setResult(null);
+    
+    return imageData; 
   };
 
-  const handleScan = async () => {
-    if (!capturedImage) {
-      alert("Najpierw zrób zdjęcie");
-      return;
-    }
+  useEffect(() => {
+    const motionCanvas = document.createElement("canvas");
+    motionCanvas.width = 160;
+    motionCanvas.height = 120;
+    const ctx = motionCanvas.getContext("2d");
 
-    const blob = await fetch(capturedImage).then((res) => res.blob());
+    let animationId: number;
 
-    const formData = new FormData();
-    formData.append("file", blob, "capture.jpg");
+    const checkMotion = () => {
+      const video = videoRef.current;
+      if (!video || video.readyState !== 4 || isPausedRef.current) {
+        if (isPausedRef.current) {
+          setAutoStatus("Skaner wstrzymany (20 sek)");
+        }
+        setTimeout(() => { animationId = requestAnimationFrame(checkMotion); }, 100);
+        return;
+      }
 
-    const response = await fetch("http://localhost:8000/api/detect", {
-      method: "POST",
-      body: formData,
-    });
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, 160, 120);
+        const frameData = ctx.getImageData(0, 0, 160, 120).data;
 
-    const data = await response.json();
-    setResult(data);
-  };
+        if (previousFrameRef.current) {
+          let diffPixels = 0;
+          for (let i = 0; i < frameData.length; i += 4) {
+            const r = Math.abs(frameData[i] - previousFrameRef.current[i]);
+            const g = Math.abs(frameData[i + 1] - previousFrameRef.current[i + 1]);
+            const b = Math.abs(frameData[i + 2] - previousFrameRef.current[i + 2]);
+            if ((r + g + b) / 3 > 30) {
+              diffPixels++;
+            }
+          }
+          if (diffPixels > 1000) {
+            hasMovedRef.current = true;
+            countdownStartRef.current = null;
+          } else {
+            if (hasMovedRef.current) {
+              if (countdownStartRef.current === null) {
+                countdownStartRef.current = Date.now();
+              }
+              
+              const elapsed = Date.now() - countdownStartRef.current;
+              const remaining = Math.ceil((4000 - elapsed) / 1000);
+
+              if (remaining > 0) {
+                setAutoStatus(`Skanowanie za: ${remaining}s`);
+              } else {     
+                          
+                const newImageData = capturePhoto(); 
+                if (newImageData) {
+                    handleScan(newImageData);
+                }
+                
+                hasMovedRef.current = false;
+                countdownStartRef.current = null;
+                isPausedRef.current = true;
+
+                setTimeout(() => {
+                  isPausedRef.current = false;
+                  previousFrameRef.current = null;
+                  setAutoStatus("Oczekuję na przedmiot...");
+                }, 20000);
+              }
+            } else {
+              setAutoStatus("Oczekuję na przedmiot...");
+            }
+          }
+        }
+        previousFrameRef.current = new Uint8ClampedArray(frameData);
+      }
+      setTimeout(() => {
+        animationId = requestAnimationFrame(checkMotion);
+      }, 100);
+    };
+
+    checkMotion();
+
+    return () => cancelAnimationFrame(animationId);
+  }, []);
 
   return (
     <div className="text-center relative top-10 text-3xl">
@@ -85,6 +180,10 @@ export default function App() {
       <p>{serverStatus}</p>
 
       <div className="mt-8">
+        <p className={`mb-4 font-bold ${isPausedRef.current ? "text-red-500" : "text-green-500"}`}>
+          {autoStatus}
+        </p>
+        
         <video
           ref={videoRef}
           autoPlay
@@ -104,10 +203,10 @@ export default function App() {
         </button>
 
         <button
-          onClick={handleScan}
+          onClick={() => handleScan()}
           className="bg-blue-500 text-white px-4 py-2 rounded"
         >
-          Skanuj AI
+          Skanuj AI (Ręcznie)
         </button>
       </div>
 
