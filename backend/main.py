@@ -5,6 +5,8 @@ import os
 
 from fastapi import UploadFile, File
 from yolo_ai import detect_objects_from_bytes
+from gemini_ai import generate_artifact_card
+
 
 load_dotenv()
 
@@ -36,11 +38,31 @@ async def get_server_status():
     }
 
 @app.post("/api/detect")
-async def detect(file: UploadFile = File(...), model_name: str = "yolov8"):
+async def detect(
+    file: UploadFile = File(...),
+    model_name: str = "yolov8"
+):
     image_bytes = await file.read()
-    detections = detect_objects_from_bytes(image_bytes, model_name)
+
+    detections = detect_objects_from_bytes(
+        image_bytes,
+        model_name
+    )
+
+    artifact = None
+
+    if len(detections) > 0:
+        first_label = detections[0]["label"]
+
+        try:
+            artifact = generate_artifact_card(first_label)
+        except Exception as e:
+            artifact = {
+                "error": str(e)
+            }
 
     return {
         "model": model_name,
-        "detections": detections
+        "detections": detections,
+        "artifact": artifact
     }
