@@ -36,10 +36,11 @@ async def get_server_status():
     }
 
 @app.post("/api/detect")
-async def detect(file: UploadFile = File(...)):
+async def detect(file: UploadFile = File(...), model_name: str = "yolov8"):
     image_bytes = await file.read()
-    detections = detect_objects_from_bytes(image_bytes)
+    detections = detect_objects_from_bytes(image_bytes, model_name)
 
     return {
+        "model": model_name,
         "detections": detections
     }

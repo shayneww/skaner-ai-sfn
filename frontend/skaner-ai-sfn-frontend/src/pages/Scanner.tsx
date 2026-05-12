@@ -4,6 +4,8 @@ export default function Scanner() {
   const [serverStatus, setServerStatus] = useState("React nie widzi serwera");
   const [result, setResult] = useState<any>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [selectedModel, setSelectedModel] = useState("yolov8");
+  const selectedModelRef = useRef("yolov8");
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -47,6 +49,11 @@ export default function Scanner() {
     startCamera();
   }, []);
 
+
+  useEffect(() => {
+  selectedModelRef.current = selectedModel;
+}, [selectedModel]);
+
   const handleScan = async (imageDataRaw?: string) => {
     const targetImage = imageDataRaw || capturedImage;
 
@@ -60,10 +67,13 @@ export default function Scanner() {
       const formData = new FormData();
       formData.append("file", blob, "capture.jpg");
 
-      const response = await fetch("http://localhost:8000/api/detect", {
-        method: "POST",
-        body: formData,
-      });
+      const response = await fetch(
+  `http://localhost:8000/api/detect?model_name=${selectedModelRef.current}`,
+  {
+    method: "POST",
+    body: formData,
+  }
+);
 
       const data = await response.json();
       setResult(data);
@@ -195,20 +205,35 @@ export default function Scanner() {
       </div>
 
       <div className="mt-6 text-xl">
-        <button
-          onClick={capturePhoto}
-          className="bg-yellow-400 text-black px-4 py-2 rounded mr-4"
-        >
-          Zrób zdjęcie
-        </button>
+  <div className="mb-4">
+    <label className="mr-3 font-bold text-cyan-400">
+      Wybierz model AI:
+    </label>
 
-        <button
-          onClick={() => handleScan()}
-          className="bg-blue-500 text-white px-4 py-2 rounded"
-        >
-          Skanuj AI (Ręcznie)
-        </button>
-      </div>
+    <select
+      value={selectedModel}
+      onChange={(e) => setSelectedModel(e.target.value)}
+      className="text-black px-4 py-2 rounded"
+    >
+      <option value="yolov8">YOLOv8</option>
+      <option value="yolo11">YOLOv11</option>
+    </select>
+  </div>
+
+  <button
+    onClick={capturePhoto}
+    className="bg-yellow-400 text-black px-4 py-2 rounded mr-4"
+  >
+    Zrób zdjęcie
+  </button>
+
+  <button
+    onClick={() => handleScan()}
+    className="bg-blue-500 text-white px-4 py-2 rounded"
+  >
+    Skanuj AI (Ręcznie)
+  </button>
+</div>
 
       {capturedImage && (
         <div className="mt-10 relative inline-block">
