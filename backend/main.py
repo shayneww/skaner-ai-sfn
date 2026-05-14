@@ -1,18 +1,16 @@
+import os
 from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-import os
 
-from fastapi import UploadFile, File
 from yolo_ai import detect_objects_from_bytes
 from gemini_ai import generate_artifact_card
-
+from gradcam_ai import generate_explanation_image
 
 load_dotenv()
 
 app = FastAPI(
-    title="skaner ai",
-    description="skaner ai opis",
+    title="Skaner AI",
     version="1.0.0"
 )
 
@@ -27,15 +25,13 @@ app.add_middleware(
 @app.get("/")
 async def root():
     return {
-        "message" : "Serwer działa",
-        "env wczytane" : "tak" if os.getenv("GEMINI_API_KEY") else "nie"
+        "status": "online",
+        "api_key_loaded": bool(os.getenv("GEMINI_API_KEY"))
     }
 
 @app.get("/api/status")
 async def get_server_status():
-    return {
-        "status" : "React widzi serwer"
-    }
+    return {"status": "React widzi serwer"}
 
 @app.post("/api/detect")
 async def detect(
@@ -44,25 +40,29 @@ async def detect(
 ):
     image_bytes = await file.read()
 
-    detections = detect_objects_from_bytes(
-        image_bytes,
-        model_name
-    )
+    detections = detect_objects_from_bytes(image_bytes, model_name)
 
     artifact = None
+    explanation_image = None
 
-    if len(detections) > 0:
+    if detections:
         first_label = detections[0]["label"]
-
         try:
             artifact = generate_artifact_card(first_label)
-        except Exception as e:
+        except Exception:
             artifact = {
-                "error": str(e)
+                "name": f"Tajemniczy artefakt kategorii {first_label}",
+                "rarity": "Nieznany",
+                "power": "Skaner uszkodzony przez burzę.",
+                "xp": 10,
+                "description": "Nie udało się połączyć z bazą danych. Wymagana ręczna identyfikacja."
             }
+        
+        explanation_image = generate_explanation_image(image_bytes, detections)
 
     return {
         "model": model_name,
         "detections": detections,
-        "artifact": artifact
+        "artifact": artifact,
+        "explanation_image": explanation_image
     }

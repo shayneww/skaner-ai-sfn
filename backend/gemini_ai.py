@@ -1,8 +1,11 @@
+import os
 import json
 from google import genai
+from dotenv import load_dotenv
 
-client = genai.Client(api_key="API_KEY!!!!")
+load_dotenv()
 
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 def generate_artifact_card(label: str):
     prompt = f"""
@@ -28,7 +31,7 @@ def generate_artifact_card(label: str):
     """
 
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-2.5-flash-lite",
         contents=prompt,
     )
 
