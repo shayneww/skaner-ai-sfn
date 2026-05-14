@@ -24,7 +24,7 @@ export default function Scanner() {
         const jsonRes = await response.json();
         setServerStatus(jsonRes.status);
       } catch (e) {
-         setServerStatus("Błąd połączenia z serwerem");
+        setServerStatus("Błąd połączenia z serwerem");
       }
     };
 
@@ -49,10 +49,9 @@ export default function Scanner() {
     startCamera();
   }, []);
 
-
   useEffect(() => {
-  selectedModelRef.current = selectedModel;
-}, [selectedModel]);
+    selectedModelRef.current = selectedModel;
+  }, [selectedModel]);
 
   const handleScan = async (imageDataRaw?: string) => {
     const targetImage = imageDataRaw || capturedImage;
@@ -68,12 +67,12 @@ export default function Scanner() {
       formData.append("file", blob, "capture.jpg");
 
       const response = await fetch(
-  `http://localhost:8000/api/detect?model_name=${selectedModelRef.current}`,
-  {
-    method: "POST",
-    body: formData,
-  }
-);
+        `http://localhost:8000/api/detect?model_name=${selectedModelRef.current}`,
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
 
       const data = await response.json();
       setResult(data);
@@ -98,10 +97,9 @@ export default function Scanner() {
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     const imageData = canvas.toDataURL("image/jpeg");
-    setCapturedImage(imageData); 
+    setCapturedImage(imageData);
     setResult(null);
-    
-    return imageData; 
+    return imageData;
   };
 
   useEffect(() => {
@@ -144,19 +142,16 @@ export default function Scanner() {
               if (countdownStartRef.current === null) {
                 countdownStartRef.current = Date.now();
               }
-              
               const elapsed = Date.now() - countdownStartRef.current;
               const remaining = Math.ceil((4000 - elapsed) / 1000);
 
               if (remaining > 0) {
                 setAutoStatus(`Skanowanie za: ${remaining}s`);
-              } else {     
-                          
-                const newImageData = capturePhoto(); 
+              } else {
+                const newImageData = capturePhoto();
                 if (newImageData) {
-                    handleScan(newImageData);
+                  handleScan(newImageData);
                 }
-                
                 hasMovedRef.current = false;
                 countdownStartRef.current = null;
                 isPausedRef.current = true;
@@ -185,7 +180,7 @@ export default function Scanner() {
   }, []);
 
   return (
-    <div className="text-center relative top-10 text-3xl">
+    <div className="text-center relative top-10 text-3xl pb-20">
       <p>Frontend</p>
       <p>{serverStatus}</p>
 
@@ -193,7 +188,6 @@ export default function Scanner() {
         <p className={`mb-4 font-bold ${isPausedRef.current ? "text-red-500" : "text-green-500"}`}>
           {autoStatus}
         </p>
-        
         <video
           ref={videoRef}
           autoPlay
@@ -205,35 +199,35 @@ export default function Scanner() {
       </div>
 
       <div className="mt-6 text-xl">
-  <div className="mb-4">
-    <label className="mr-3 font-bold text-cyan-400">
-      Wybierz model AI:
-    </label>
+        <div className="mb-4">
+          <label className="mr-3 font-bold text-cyan-400">
+            Wybierz model AI:
+          </label>
 
-    <select
-      value={selectedModel}
-      onChange={(e) => setSelectedModel(e.target.value)}
-      className="text-black px-4 py-2 rounded"
-    >
-      <option value="yolov8">YOLOv8</option>
-      <option value="yolo11">YOLOv11</option>
-    </select>
-  </div>
+          <select
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value)}
+            className="text-black px-4 py-2 rounded"
+          >
+            <option value="yolov8">YOLOv8</option>
+            <option value="yolo11">YOLOv11</option>
+          </select>
+        </div>
 
-  <button
-    onClick={capturePhoto}
-    className="bg-yellow-400 text-black px-4 py-2 rounded mr-4"
-  >
-    Zrób zdjęcie
-  </button>
+        <button
+          onClick={capturePhoto}
+          className="bg-yellow-400 text-black px-4 py-2 rounded mr-4"
+        >
+          Zrób zdjęcie
+        </button>
 
-  <button
-    onClick={() => handleScan()}
-    className="bg-blue-500 text-white px-4 py-2 rounded"
-  >
-    Skanuj AI (Ręcznie)
-  </button>
-</div>
+        <button
+          onClick={() => handleScan()}
+          className="bg-blue-500 text-white px-4 py-2 rounded"
+        >
+          Skanuj AI (Ręcznie)
+        </button>
+      </div>
 
       {capturedImage && (
         <div className="mt-10 relative inline-block">
@@ -271,9 +265,45 @@ export default function Scanner() {
       )}
 
       {result && (
-        <pre className="mt-10 text-left text-sm mx-auto w-2/3 bg-black text-green-400 p-4 rounded">
-          {JSON.stringify(result, null, 2)}
-        </pre>
+        <div className="mt-12 mx-auto w-full max-w-2xl flex flex-col items-center gap-8">
+          {result.explanation_image && (
+            <div className="border border-cyan-500 rounded-lg p-4 bg-slate-900">
+              <h3 className="text-lg font-bold text-cyan-400 mb-4 uppercase tracking-wider">Wyjaśnienie AI</h3>
+              <img 
+                src={result.explanation_image} 
+                alt="wyjaśnialność" 
+                className="max-w-md block rounded border border-slate-700"
+              />
+            </div>
+          )}
+
+          {result.artifact && !result.artifact.error && (
+            <div className="border-2 border-yellow-500 rounded-2xl p-6 bg-slate-800 shadow-xl text-center w-full max-w-md">
+              <p className="text-xs font-bold text-yellow-500 uppercase tracking-widest mb-2">Karta Odkrywcy</p>
+              <h2 className="text-3xl font-black text-white mb-2">{result.artifact.name}</h2>
+              <p className="text-sm font-bold text-purple-400 uppercase tracking-widest mb-6">Klasa: {result.artifact.rarity}</p>
+              
+              <div className="bg-slate-900 p-4 rounded-lg text-left mb-6 border border-slate-700">
+                <p className="text-sm font-bold text-cyan-400 mb-1">Moc specjalna:</p>
+                <p className="text-white mb-4 text-base">{result.artifact.power}</p>
+                
+                <p className="text-sm font-bold text-slate-400 mb-1">Opis:</p>
+                <p className="text-slate-300 italic text-sm">{result.artifact.description}</p>
+              </div>
+              
+              <div className="inline-block bg-green-500 text-white font-black text-2xl px-6 py-2 rounded-full border border-green-400">
+                +{result.artifact.xp} XP
+              </div>
+            </div>
+          )}
+
+          {result.artifact?.error && (
+            <div className="bg-red-900 text-red-200 p-4 rounded border border-red-500 text-sm">
+              Błąd generowania karty: {result.artifact.error}
+            </div>
+          )}
+          
+        </div>
       )}
     </div>
   );
