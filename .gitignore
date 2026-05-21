@@ -38,3 +38,6 @@ Thumbs.db
 *.sw?
 
 .docker/
+
+static/
+leaderboard.json

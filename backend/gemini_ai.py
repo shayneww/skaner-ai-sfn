@@ -25,7 +25,7 @@ def generate_artifact_card(label: str):
     Zasady:
     - name po polsku
     - rarity: Pospolity, Rzadki, Epicki albo Legendarny
-    - xp jako liczba
+    - xp jako liczba (50-200 w zależności od rarity)
     - description maksymalnie 2 zdania
     - odpowiedz TYLKO poprawnym JSON-em
     """

@@ -6,6 +6,8 @@ export default function Scanner() {
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [selectedModel, setSelectedModel] = useState("yolov8");
   const selectedModelRef = useRef("yolov8");
+  const [author, setAuthor] = useState("Odkrywca");
+  const authorRef = useRef("Odkrywca");
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -76,6 +78,30 @@ export default function Scanner() {
 
       const data = await response.json();
       setResult(data);
+
+      if (data.artifact && !data.artifact.error) {     
+        try {
+          await fetch("http://localhost:8000/api/leaderboard/add", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              artifact_name: data.artifact.name,
+              rarity: data.artifact.rarity,
+              power: data.artifact.power,
+              xp: data.artifact.xp,
+              description: data.artifact.description,
+              author: authorRef.current,
+              raw_image_base64: targetImage 
+            }),
+          });
+          setAutoStatus("Zarejestrowano pomyślnie");
+        } catch (dbError) {
+          console.error("Nie udało się zapisać w bazie:", dbError);
+        }
+      }
+
     } catch (error) {
       console.error("Błąd podczas skanowania:", error);
       setAutoStatus("Błąd skanowania!");
@@ -101,6 +127,12 @@ export default function Scanner() {
     setResult(null);
     return imageData;
   };
+
+  const handleAuthorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setAuthor(value);
+    authorRef.current = value;
+};
 
   useEffect(() => {
     const motionCanvas = document.createElement("canvas");
@@ -212,6 +244,15 @@ export default function Scanner() {
             <option value="yolov8">YOLOv8</option>
             <option value="yolo11">YOLOv11</option>
           </select>
+        </div>
+
+        <div className = "m-8">
+          <input
+            value={author}
+            onChange={handleAuthorChange}
+            className="mx-auto block bg-neutral-secondary-medium border border-default-medium text-heading text-sm rounded-base focus:ring-brand focus:border-brand px-3 py-2.5 shadow-xs placeholder:text-body"
+            placeholder="autor (odkrywca)"
+          />
         </div>
 
         <button
