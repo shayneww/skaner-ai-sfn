@@ -3,13 +3,14 @@ from fastapi import FastAPI, UploadFile, File
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
+from pathlib import Path
 
 from yolo_ai import detect_objects_from_bytes
 from gemini_ai import generate_artifact_card
 from gradcam_ai import generate_explanation_image
 from database import init_db, load_db, add_entry, LeaderboardEntry
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 app = FastAPI(
     title="Skaner AI",
@@ -60,9 +61,9 @@ async def detect(
             artifact = {
                 "name": f"Tajemniczy artefakt kategorii {first_label}",
                 "rarity": "Nieznany",
-                "power": "Skaner uszkodzony przez burzę.",
+                "power": f"Rozpoznanie obiektu typu {first_label}",
                 "xp": 10,
-                "description": "Nie udało się połączyć z bazą danych. Wymagana ręczna identyfikacja."
+                "description": f"System rozpoznał obiekt jako {first_label}. Karta została utworzona na podstawie wyniku YOLO."
             }
         
         explanation_image = generate_explanation_image(image_bytes, detections)
