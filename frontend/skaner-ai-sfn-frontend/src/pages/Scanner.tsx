@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 
 type ScanStage =
   | "idle"
@@ -35,37 +35,41 @@ type ScanResult = {
   explanation_image?: string | null;
 };
 
+type ScreenMode = "start" | "prepare" | "scanning" | "analysis" | "card" | "error";
+
 const stageMessages: Record<ScanStage, string> = {
-  idle: "Uruchamiam kamerę...",
-  waiting: "Oczekuję na przedmiot...",
-  object_detected: "Wykryto obiekt",
-  scanning: "AI skanuje obraz...",
-  yolo_result: "Model YOLO wykrył obiekty",
-  gradcam_result: "Grad-CAM pokazuje, na które fragmenty obrazu patrzył model",
-  card_result: "Wygenerowano Kartę Odkrywcy",
-  error: "Wystąpił błąd skanowania",
+  idle: "Budzenie kosmicznego skanera...",
+  waiting: "Przygotuj kosmiczne znalezisko",
+  object_detected: "Nie ruszaj skarbu, zaraz wykonamy zdjęcie",
+  scanning: "Skaner obserwuje przestrzeń...",
+  yolo_result: "Sztuczna inteligencja bada magiczne cechy",
+  gradcam_result: "Mapa świetlnych wskazówek jest gotowa",
+  card_result: "Odkryto nowe kosmiczne znalezisko!",
+  error: "Kosmiczny skaner potrzebuje pomocy",
 };
 
-const workflowSteps = [
-  "Kamera / oczekiwanie",
-  "Wykrycie przedmiotu",
-  "Start skanowania",
-  "AI analizuje obraz",
-  "Wynik YOLO",
-  "Wyjaśnienie Grad-CAM",
-  "Karta Odkrywcy",
+const stageCopy: Record<ScreenMode, string> = {
+  start:
+    "Wyrusz w misję ŚFN. Po starcie połóż skarb w strefie skanera, a magiczna AI przygotuje kartę odkrywcy.",
+  prepare:
+    "Połóż skarb albo magiczny przedmiot w świecącym oknie. Autoskaner sam poczeka, aż obraz będzie spokojny.",
+  scanning:
+    "Zdjęcie trafiło do kosmicznego laboratorium. Skaner sprawdza kształty i szuka tajemnych śladów.",
+  analysis:
+    "Sztuczna inteligencja bada magiczne cechy i rysuje świetlną mapę najważniejszych miejsc.",
+  card:
+    "Misja zakończona. Karta odkrywcy powstała z danych zwróconych przez backend.",
+  error:
+    "Sprawdź kamerę albo połączenie z backendem, potem spróbuj ponownie.",
+};
+
+const missionSteps = [
+  "Start misji",
+  "Połóż skarb",
+  "Skanowanie",
+  "Analiza AI",
+  "Karta odkrywcy",
 ];
-
-const progressIndexByStage: Record<ScanStage, number> = {
-  idle: 0,
-  waiting: 0,
-  object_detected: 2,
-  scanning: 3,
-  yolo_result: 4,
-  gradcam_result: 5,
-  card_result: 6,
-  error: 0,
-};
 
 const revealDelayMs = 900;
 
@@ -74,18 +78,57 @@ const delay = (ms: number) =>
     window.setTimeout(resolve, ms);
   });
 
+const softenArtifactWords = (value?: string | number | null) =>
+  String(value ?? "")
+    .replace(/\bartefaktami\b/gi, "kosmicznymi znaleziskami")
+    .replace(/\bartefaktach\b/gi, "kosmicznych znaleziskach")
+    .replace(/\bartefaktów\b/gi, "kosmicznych znalezisk")
+    .replace(/\bartefaktu\b/gi, "kosmicznego znaleziska")
+    .replace(/\bartefaktem\b/gi, "kosmicznym znaleziskiem")
+    .replace(/\bartefakty\b/gi, "kosmiczne znaleziska")
+    .replace(/\bartefakt\b/gi, "kosmiczne znalezisko")
+    .replace(/\bartifacts\b/gi, "kosmiczne znaleziska")
+    .replace(/\bartifact\b/gi, "kosmiczne znalezisko");
+
+const getScreenMode = (hasStarted: boolean, processStage: ScanStage): ScreenMode => {
+  if (!hasStarted) return "start";
+  if (processStage === "scanning") return "scanning";
+  if (processStage === "yolo_result" || processStage === "gradcam_result") {
+    return "analysis";
+  }
+  if (processStage === "card_result") return "card";
+  if (processStage === "error") return "error";
+  return "prepare";
+};
+
+const getMissionStepIndex = (screenMode: ScreenMode) => {
+  if (screenMode === "start") return 0;
+  if (screenMode === "prepare") return 1;
+  if (screenMode === "scanning") return 2;
+  if (screenMode === "analysis") return 3;
+  if (screenMode === "card") return 4;
+  return 1;
+};
+
 export default function Scanner() {
   const [serverStatus, setServerStatus] = useState("React nie widzi serwera");
+  const [hasStarted, setHasStarted] = useState(false);
   const [processStage, setProcessStage] = useState<ScanStage>("idle");
   const [stageDetail, setStageDetail] = useState(stageMessages.idle);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [imageMetrics, setImageMetrics] = useState({ scaleX: 1, scaleY: 1 });
   const [selectedModel, setSelectedModel] = useState("yolov8");
   const [author, setAuthor] = useState("Odkrywca");
   const [isAutoPaused, setIsAutoPaused] = useState(false);
 
   const selectedModelRef = useRef("yolov8");
   const authorRef = useRef("Odkrywca");
+  const hasStartedRef = useRef(false);
+  const capturedImageRef = useRef<string | null>(null);
+  const resultRef = useRef<ScanResult | null>(null);
+  const capturePhotoRef = useRef<() => string | null>(() => null);
+  const handleScanRef = useRef<(imageDataRaw?: string) => Promise<void> | void>(() => undefined);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -95,10 +138,8 @@ export default function Scanner() {
   const isPausedRef = useRef(false);
   const isScanningRef = useRef(false);
 
-  const currentProgressIndex =
-    processStage === "error" && result?.detections?.length
-      ? 5
-      : progressIndexByStage[processStage];
+  const screenMode = getScreenMode(hasStarted, processStage);
+  const missionStepIndex = getMissionStepIndex(screenMode);
   const showLiveCamera =
     !capturedImage &&
     (processStage === "idle" ||
@@ -113,8 +154,8 @@ export default function Scanner() {
       processStage !== "object_detected" &&
       processStage !== "scanning"
   );
-  const showYoloResult = Boolean(hasAnalyzedImage && result?.detections?.length);
-  const showGradCamResult = Boolean(
+  const showDetectedShapes = Boolean(hasAnalyzedImage && result?.detections?.length);
+  const showLightMap = Boolean(
     hasAnalyzedImage &&
       result?.explanation_image &&
       (processStage === "gradcam_result" ||
@@ -126,9 +167,9 @@ export default function Scanner() {
   );
   const nextRevealMessage =
     processStage === "yolo_result" && result?.explanation_image
-      ? "Przygotowuję wyjaśnienie Grad-CAM..."
+      ? "Rysuję świetlną mapę magicznych cech..."
       : processStage === "gradcam_result" && result?.artifact && !result.artifact.error
-        ? "Tworzę Kartę Odkrywcy..."
+        ? "Składam kosmiczną Kartę Odkrywcy..."
         : "";
 
   useEffect(() => {
@@ -137,7 +178,7 @@ export default function Scanner() {
         const response = await fetch("http://localhost:8000/api/status");
         const jsonRes = await response.json();
         setServerStatus(jsonRes.status);
-      } catch (e) {
+      } catch {
         setServerStatus("Błąd połączenia z serwerem");
       }
     };
@@ -146,6 +187,8 @@ export default function Scanner() {
   }, []);
 
   useEffect(() => {
+    if (!hasStarted) return;
+
     const startCamera = async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -166,13 +209,30 @@ export default function Scanner() {
     };
 
     startCamera();
-  }, []);
+  }, [hasStarted]);
 
   useEffect(() => {
     selectedModelRef.current = selectedModel;
   }, [selectedModel]);
 
-  const capturePhoto = (): string | null => {
+  useEffect(() => {
+    hasStartedRef.current = hasStarted;
+  }, [hasStarted]);
+
+  useEffect(() => {
+    capturedImageRef.current = capturedImage;
+  }, [capturedImage]);
+
+  useEffect(() => {
+    resultRef.current = result;
+  }, [result]);
+
+  const startMission = () => {
+    setHasStarted(true);
+    setStageDetail(stageMessages.waiting);
+  };
+
+  const capturePhoto = useCallback((): string | null => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
@@ -190,15 +250,15 @@ export default function Scanner() {
     setCapturedImage(imageData);
     setResult(null);
     setProcessStage("object_detected");
-    setStageDetail("Zdjęcie gotowe. Start skanowania po kliknięciu przycisku.");
+    setStageDetail("Zdjęcie skarbu gotowe. Możesz uruchomić magiczne skanowanie.");
     return imageData;
-  };
+  }, []);
 
-  const handleScan = async (imageDataRaw?: string) => {
+  const handleScan = useCallback(async (imageDataRaw?: string) => {
     const targetImage = imageDataRaw || capturedImage;
 
     if (!targetImage) {
-      alert("Najpierw zrób zdjęcie");
+      alert("Najpierw zrób zdjęcie skarbu");
       return;
     }
 
@@ -228,8 +288,8 @@ export default function Scanner() {
       setProcessStage("yolo_result");
       setStageDetail(
         data.detections?.length
-          ? stageMessages.yolo_result
-          : "Model YOLO nie wykrył obiektów"
+          ? "Księżycowy Tropiciel znalazł kształty skarbu."
+          : "Tropiciel nie znalazł jeszcze wyraźnych kształtów."
       );
 
       if (data.explanation_image) {
@@ -240,7 +300,7 @@ export default function Scanner() {
 
       if (data.artifact?.error) {
         setProcessStage("error");
-        setStageDetail(`Błąd generowania karty: ${data.artifact.error}`);
+        setStageDetail(`Błąd tworzenia karty: ${data.artifact.error}`);
         return;
       }
 
@@ -265,7 +325,7 @@ export default function Scanner() {
               raw_image_base64: targetImage,
             }),
           });
-          setStageDetail("Zarejestrowano pomyślnie");
+          setStageDetail("Kosmiczne znalezisko zapisane w rankingu.");
         } catch (dbError) {
           console.error("Nie udało się zapisać w bazie:", dbError);
         }
@@ -277,13 +337,40 @@ export default function Scanner() {
     } finally {
       isScanningRef.current = false;
     }
-  };
+  }, [capturedImage]);
 
   const handleAuthorChange = (e: ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setAuthor(value);
     authorRef.current = value;
   };
+
+  useEffect(() => {
+    capturePhotoRef.current = capturePhoto;
+  }, [capturePhoto]);
+
+  useEffect(() => {
+    handleScanRef.current = handleScan;
+  }, [handleScan]);
+
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image || !capturedImage) return;
+
+    const updateMetrics = () => {
+      setImageMetrics({
+        scaleX: image.naturalWidth ? image.clientWidth / image.naturalWidth : 1,
+        scaleY: image.naturalHeight ? image.clientHeight / image.naturalHeight : 1,
+      });
+    };
+
+    updateMetrics();
+
+    const resizeObserver = new ResizeObserver(updateMetrics);
+    resizeObserver.observe(image);
+
+    return () => resizeObserver.disconnect();
+  }, [capturedImage, screenMode]);
 
   useEffect(() => {
     const motionCanvas = document.createElement("canvas");
@@ -296,6 +383,7 @@ export default function Scanner() {
     const checkMotion = () => {
       const video = videoRef.current;
       if (
+        !hasStartedRef.current ||
         !video ||
         video.readyState !== 4 ||
         isPausedRef.current ||
@@ -331,7 +419,7 @@ export default function Scanner() {
             hasMovedRef.current = true;
             countdownStartRef.current = null;
             setProcessStage("object_detected");
-            setStageDetail("Przytrzymaj przedmiot nieruchomo. Start skanowania za chwilę.");
+            setStageDetail("Nie ruszaj skarbu, zaraz wykonamy zdjęcie");
           } else if (hasMovedRef.current) {
             if (countdownStartRef.current === null) {
               countdownStartRef.current = Date.now();
@@ -342,13 +430,13 @@ export default function Scanner() {
 
             if (remaining > 0) {
               setProcessStage("object_detected");
-              setStageDetail(`Start skanowania za: ${remaining}s`);
+              setStageDetail(`Nie ruszaj skarbu, zdjęcie za: ${remaining}s`);
             } else {
-              const newImageData = capturePhoto();
+              const newImageData = capturePhotoRef.current();
               if (newImageData) {
                 isPausedRef.current = true;
                 setIsAutoPaused(true);
-                void handleScan(newImageData);
+                void handleScanRef.current(newImageData);
               }
 
               hasMovedRef.current = false;
@@ -360,9 +448,9 @@ export default function Scanner() {
                 previousFrameRef.current = null;
               }, 20000);
             }
-          } else if (!capturedImage && !result) {
+          } else if (!capturedImageRef.current && !resultRef.current) {
             setProcessStage("waiting");
-            setStageDetail(stageMessages.waiting);
+            setStageDetail("Skaner obserwuje przestrzeń...");
           }
         }
 
@@ -380,229 +468,225 @@ export default function Scanner() {
   }, []);
 
   return (
-    <main className="scan-shell">
-      <section className="scan-hero">
-        <div>
-          <p className="scan-kicker">Skaner AI ŚFN</p>
-          <h1>Laboratorium rozpoznawania artefaktów</h1>
-          <p className="scan-copy">
-            Ustaw przedmiot w kadrze. Aplikacja przeprowadzi Cię przez kolejne
-            etapy: kamera, YOLO, Grad-CAM i Karta Odkrywcy.
-          </p>
-        </div>
-        <div className="server-pill">{serverStatus}</div>
-      </section>
+    <main className="cosmic-shell">
+      <div className="stars-layer" aria-hidden="true" />
+      <canvas ref={canvasRef} className="hidden" />
 
-      <section className="workflow-panel" aria-label="Etapy skanowania">
-        {workflowSteps.map((step, index) => {
-          const isActive = index === currentProgressIndex && processStage !== "error";
-          const isDone = index < currentProgressIndex && processStage !== "error";
-
-          return (
-            <div
-              key={step}
-              className={`workflow-step ${isActive ? "is-active" : ""} ${
-                isDone ? "is-done" : ""
-              }`}
-            >
-              <span>{index + 1}</span>
-              <p>{step}</p>
+      {screenMode === "start" ? (
+        <section className="cosmic-stage start-stage">
+          <div className="start-orbit" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          <div className="stage-content start-content">
+            <p className="cosmic-kicker">Skaner AI ŚFN</p>
+            <h1>Kosmiczna misja małych odkrywców</h1>
+            <p className="stage-copy">{stageCopy.start}</p>
+            <div className="start-actions">
+              <button type="button" onClick={startMission} className="primary-button giant-button">
+                Start misji
+              </button>
+              <span className="server-pill">{serverStatus}</span>
             </div>
-          );
-        })}
-      </section>
-
-      <section className="scanner-layout">
-        <div className="camera-card">
-          <div className={`stage-banner stage-${processStage}`}>
-            <div>
-              <p className="stage-label">Aktualny etap</p>
-              <h2>{stageMessages[processStage]}</h2>
-            </div>
-            <p>{stageDetail}</p>
+          </div>
+        </section>
+      ) : (
+        <section className={`cosmic-stage ${screenMode}-stage`}>
+          <div className="mission-rail" aria-label="Etapy kosmicznego skanowania">
+            {missionSteps.map((step, index) => (
+              <div
+                key={step}
+                className={`mission-dot ${index === missionStepIndex ? "is-active" : ""} ${
+                  index < missionStepIndex ? "is-done" : ""
+                }`}
+              >
+                <span>{index + 1}</span>
+                <p>{step}</p>
+              </div>
+            ))}
           </div>
 
-          <div
-            className={`media-frame ${
-              processStage === "scanning" ? "is-scanning" : ""
-            } ${showYoloResult ? "has-yolo" : ""}`}
-          >
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              className={`camera-feed ${showLiveCamera ? "" : "is-hidden"}`}
-            />
+          <div className="stage-grid">
+            <div className="stage-panel">
+              <p className="cosmic-kicker">Etap {missionStepIndex + 1}</p>
+              <h1>{stageMessages[processStage]}</h1>
+              <p className="stage-copy">{stageCopy[screenMode]}</p>
+              <p className="stage-detail" aria-live="polite">
+                {stageDetail}
+              </p>
 
-            {showCapturedFrame && (
-              <img
-                ref={imageRef}
-                src={capturedImage ?? ""}
-                alt="Zeskanowany przedmiot"
-                className="camera-feed captured-feed"
-              />
-            )}
+              {screenMode === "prepare" && (
+                <div className="scanner-controls">
+                  <label>
+                    Magiczny pomocnik AI
+                    <select
+                      value={selectedModel}
+                      onChange={(e) => setSelectedModel(e.target.value)}
+                      disabled={processStage === "scanning"}
+                    >
+                      <option value="yolov8">Księżycowy Tropiciel</option>
+                      <option value="yolo11">Marsjański Odkrywca</option>
+                    </select>
+                  </label>
 
-            {(processStage === "scanning" || processStage === "object_detected") && (
-              <div className="scan-overlay" aria-hidden="true">
-                <div className="scan-grid" />
-                <div className="scan-line" />
-              </div>
-            )}
+                  <label>
+                    Imię odkrywcy
+                    <input
+                      value={author}
+                      onChange={handleAuthorChange}
+                      disabled={processStage === "scanning"}
+                      placeholder="np. Odkrywca Luna"
+                    />
+                  </label>
 
-            {showYoloResult &&
-              result?.detections?.map((det, index) => {
-                const img = imageRef.current;
-                const scaleX = img ? img.width / img.naturalWidth : 1;
-                const scaleY = img ? img.height / img.naturalHeight : 1;
+                  <div className="button-row">
+                    <button
+                      type="button"
+                      onClick={capturePhoto}
+                      disabled={processStage === "scanning"}
+                      className="secondary-button"
+                    >
+                      Zrób zdjęcie
+                    </button>
 
-                return (
-                  <div
-                    key={`${det.label}-${index}`}
-                    className="yolo-box"
-                    style={{
-                      left: det.x1 * scaleX,
-                      top: det.y1 * scaleY,
-                      width: (det.x2 - det.x1) * scaleX,
-                      height: (det.y2 - det.y1) * scaleY,
-                    }}
-                  >
-                    <span>
-                      {det.label} ({Math.round(det.confidence * 100)}%)
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleScan()}
+                      disabled={processStage === "scanning"}
+                      className="primary-button"
+                    >
+                      Skanuj AI
+                    </button>
                   </div>
-                );
-              })}
-          </div>
+                </div>
+              )}
 
-          <canvas ref={canvasRef} className="hidden" />
+              {screenMode === "analysis" && (
+                <div className="analysis-stack">
+                  <div className="result-card is-visible">
+                    <p className="result-kicker">Kosmiczne ślady</p>
+                    {showDetectedShapes ? (
+                      <ul className="detection-list">
+                        {result?.detections?.map((det, index) => (
+                          <li key={`${det.label}-summary-${index}`}>
+                            <span>{softenArtifactWords(det.label)}</span>
+                            <strong>{Math.round(det.confidence * 100)}%</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>Jeszcze szukamy wyraźnych kształtów skarbu.</p>
+                    )}
+                  </div>
 
-          <div className="scanner-controls">
-            <label>
-              Model AI
-              <select
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                disabled={processStage === "scanning"}
-              >
-                <option value="yolov8">YOLOv8</option>
-                <option value="yolo11">YOLOv11</option>
-              </select>
-            </label>
+                  {nextRevealMessage && (
+                    <div className="stage-loader">
+                      <span />
+                      {nextRevealMessage}
+                    </div>
+                  )}
+                </div>
+              )}
 
-            <label>
-              Odkrywca
-              <input
-                value={author}
-                onChange={handleAuthorChange}
-                disabled={processStage === "scanning"}
-                placeholder="autor (odkrywca)"
-              />
-            </label>
+              {screenMode === "card" && showCardResult && (
+                <div className="storybook-card" aria-label="Karta Odkrywcy">
+                  <p className="storybook-kicker">Karta Odkrywcy</p>
+                  <h2>{softenArtifactWords(result?.artifact?.name)}</h2>
+                  <p className="storybook-rarity">
+                    Klasa: {softenArtifactWords(result?.artifact?.rarity)}
+                  </p>
 
-            <div className="button-row">
-              <button
-                type="button"
-                onClick={capturePhoto}
-                disabled={processStage === "scanning"}
-                className="secondary-button"
-              >
-                Zrób zdjęcie
-              </button>
+                  <div className="storybook-details">
+                    <p className="storybook-detail-label">Magiczna moc:</p>
+                    <p>{softenArtifactWords(result?.artifact?.power)}</p>
 
-              <button
-                type="button"
-                onClick={() => void handleScan()}
-                disabled={processStage === "scanning"}
-                className="primary-button"
-              >
-                Start skanowania
-              </button>
-            </div>
-          </div>
+                    <p className="storybook-detail-label">Opowieść:</p>
+                    <p className="storybook-description">
+                      {softenArtifactWords(result?.artifact?.description)}
+                    </p>
+                  </div>
 
-          {isAutoPaused && (
-            <p className="pause-note">
-              Automatyczne wykrywanie jest chwilowo wstrzymane po skanie.
-            </p>
-          )}
-        </div>
+                  <div className="storybook-xp-chip">+{result?.artifact?.xp} XP</div>
+                </div>
+              )}
 
-        <aside className="result-stack" aria-live="polite">
-          <div className={`result-card ${showYoloResult ? "is-visible" : ""}`}>
-            <p className="result-kicker">Etap 5</p>
-            <h3>Model YOLO wykrył obiekty</h3>
-            {showYoloResult ? (
-              <ul className="detection-list">
-                {result?.detections?.map((det, index) => (
-                  <li key={`${det.label}-summary-${index}`}>
-                    <span>{det.label}</span>
-                    <strong>{Math.round(det.confidence * 100)}%</strong>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Wynik pojawi się po zakończeniu skanowania.</p>
-            )}
-          </div>
-
-          <div className={`result-card ${showGradCamResult ? "is-visible" : ""}`}>
-            <p className="result-kicker">Etap 6</p>
-            <h3>Wyjaśnienie AI przez Grad-CAM</h3>
-            {showGradCamResult ? (
-              <img
-                src={result?.explanation_image ?? ""}
-                alt="Grad-CAM pokazuje fragmenty obrazu ważne dla modelu"
-                className="gradcam-image"
-              />
-            ) : (
-              <p>Grad-CAM pojawi się po wyniku YOLO.</p>
-            )}
-          </div>
-
-          <div className={`artifact-stage ${showCardResult ? "is-visible" : ""}`}>
-            <p className="result-kicker">Etap 7</p>
-            <h3>Karta Odkrywcy</h3>
-            {showCardResult ? (
-              <div className="legacy-artifact-card">
-                <p className="legacy-artifact-kicker">Karta Odkrywcy</p>
-                <h2>{result?.artifact?.name}</h2>
-                <p className="legacy-artifact-rarity">
-                  Klasa: {result?.artifact?.rarity}
+              {isAutoPaused && (
+                <p className="pause-note">
+                  Autoskaner odpoczywa chwilę po misji, a potem znów wypatruje skarbów.
                 </p>
+              )}
 
-                <div className="legacy-artifact-details">
-                  <p className="legacy-detail-label">Moc specjalna:</p>
-                  <p>{result?.artifact?.power}</p>
-
-                  <p className="legacy-detail-label">Opis:</p>
-                  <p className="legacy-description">{result?.artifact?.description}</p>
+              {screenMode === "error" && (
+                <div className="error-card">
+                  <h3>Misja przerwana</h3>
+                  <p>{stageDetail}</p>
                 </div>
+              )}
+            </div>
 
-                <div className="legacy-xp-chip">
-                  +{result?.artifact?.xp} XP
+            <div
+              className={`media-frame cosmic-media ${
+                processStage === "scanning" ? "is-scanning" : ""
+              } ${showDetectedShapes ? "has-detections" : ""}`}
+            >
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                className={`camera-feed ${showLiveCamera ? "" : "is-hidden"}`}
+              />
+
+              {showCapturedFrame && (
+                <img
+                  ref={imageRef}
+                  src={capturedImage ?? ""}
+                  alt="Kosmiczne znalezisko w skanerze"
+                  className="camera-feed captured-feed"
+                />
+              )}
+
+              {(processStage === "scanning" || processStage === "object_detected") && (
+                <div className="scan-overlay" aria-hidden="true">
+                  <div className="scan-grid" />
+                  <div className="scan-line" />
                 </div>
-              </div>
-            ) : (
-              <p>Karta zostanie wygenerowana po analizie Grad-CAM.</p>
-            )}
+              )}
+
+              {screenMode === "analysis" && showLightMap && (
+                <div className="light-map-panel">
+                  <p>Świetlna mapa AI</p>
+                  <img
+                    src={result?.explanation_image ?? ""}
+                    alt="Świetlna mapa pokazuje miejsca ważne dla AI"
+                    className="gradcam-image"
+                  />
+                </div>
+              )}
+
+              {showDetectedShapes &&
+                result?.detections?.map((det, index) => {
+                  return (
+                    <div
+                      key={`${det.label}-${index}`}
+                      className="yolo-box"
+                      style={{
+                        left: det.x1 * imageMetrics.scaleX,
+                        top: det.y1 * imageMetrics.scaleY,
+                        width: (det.x2 - det.x1) * imageMetrics.scaleX,
+                        height: (det.y2 - det.y1) * imageMetrics.scaleY,
+                      }}
+                    >
+                      <span>
+                        {softenArtifactWords(det.label)} ({Math.round(det.confidence * 100)}%)
+                      </span>
+                    </div>
+                  );
+                })}
+            </div>
           </div>
-
-          {nextRevealMessage && (
-            <div className="stage-loader">
-              <span />
-              {nextRevealMessage}
-            </div>
-          )}
-
-          {processStage === "error" && (
-            <div className="error-card">
-              <h3>Nie udało się zakończyć sekwencji</h3>
-              <p>{stageDetail}</p>
-            </div>
-          )}
-        </aside>
-      </section>
+        </section>
+      )}
     </main>
   );
 }
