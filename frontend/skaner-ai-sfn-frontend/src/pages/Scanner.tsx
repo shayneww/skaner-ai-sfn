@@ -85,11 +85,11 @@ const missionSteps = [
 ];
 
 const scanStageDurationsMs = {
-  imageCapture: 5000,
-  shapeSearch: 5000,
-  heatmapAnalysis: 5000,
-  cardGeneration: 8000,
-  cardVisible: 5000,
+  imageCapture: 10000,
+  shapeSearch: 10000,
+  heatmapAnalysis: 10000,
+  cardGeneration: 10000,
+  cardVisible: 10000,
 } as const;
 
 const celebrationConfetti = [
@@ -583,12 +583,12 @@ export default function Scanner() {
   }, []);
 
   return (
-    <main className="cosmic-shell">
+    <main className="cosmic-shell h-screen max-h-screen overflow-hidden">
       <div className="stars-layer" aria-hidden="true" />
       <canvas ref={canvasRef} className="hidden" />
 
       {screenMode === "start" ? (
-        <section className="cosmic-stage start-stage">
+        <section className="cosmic-stage start-stage h-screen max-h-screen overflow-hidden">
           <div className="start-orbit" aria-hidden="true">
             <span />
             <span />
@@ -607,8 +607,10 @@ export default function Scanner() {
           </div>
         </section>
       ) : (
-        <section className={`cosmic-stage ${screenMode}-stage`}>
-          <div className="mission-rail" aria-label="Etapy kosmicznego skanowania">
+        <section
+          className={`cosmic-stage ${screenMode}-stage grid-rows-[auto_minmax(0,1fr)] h-screen max-h-screen overflow-hidden`}
+        >
+          <div className="mission-rail shrink-0" aria-label="Etapy kosmicznego skanowania">
             {missionSteps.map((step, index) => (
               <div
                 key={step}
@@ -622,14 +624,28 @@ export default function Scanner() {
             ))}
           </div>
 
-          <div className="stage-grid">
-            <div className="stage-panel">
-              <p className="cosmic-kicker">Etap {missionStepIndex + 1}</p>
-              <h1>{stageMessages[processStage]}</h1>
-              <p className="stage-copy">{stageCopy[screenMode]}</p>
-              <p className="stage-detail" aria-live="polite">
-                {stageDetail}
-              </p>
+          <div
+            className={`stage-grid h-full min-h-0 max-h-full ${
+              screenMode === "card" ? "!grid-cols-1 place-items-center" : ""
+            }`}
+          >
+            <div
+              className={`stage-panel !min-h-0 h-full max-h-full ${
+                screenMode === "card"
+                  ? "!items-center !justify-center !p-[clamp(14px,2vh,28px)] overflow-visible"
+                  : "overflow-hidden"
+              }`}
+            >
+              {screenMode !== "card" && (
+                <>
+                  <p className="cosmic-kicker">Etap {missionStepIndex + 1}</p>
+                  <h1>{stageMessages[processStage]}</h1>
+                  <p className="stage-copy">{stageCopy[screenMode]}</p>
+                  <p className="stage-detail" aria-live="polite">
+                    {stageDetail}
+                  </p>
+                </>
+              )}
 
               {screenMode === "prepare" && (
                 <div className="scanner-controls">
@@ -705,7 +721,10 @@ export default function Scanner() {
               )}
 
               {screenMode === "card" && showCardResult && (
-                <div className="storybook-card" aria-label="Karta Odkrywcy">
+                <div
+                  className="storybook-card !mt-0 !max-w-[min(34rem,92vw)] !p-[clamp(16px,2.4vh,30px)] break-words [&_.storybook-details]:!mb-[clamp(12px,1.8vh,20px)] [&_.storybook-details]:!p-[clamp(12px,1.8vh,18px)] [&_.storybook-xp-chip]:!text-[clamp(1.05rem,2.2vh,1.5rem)] [&_h2]:!text-[clamp(1.45rem,3vh,2.8rem)]"
+                  aria-label="Karta Odkrywcy"
+                >
                   <p className="storybook-kicker">Karta Odkrywcy</p>
                   <h2>{softenArtifactWords(result?.artifact?.name)}</h2>
                   <p className="storybook-rarity">
@@ -741,65 +760,67 @@ export default function Scanner() {
             </div>
 
             <div
-              className={`media-frame cosmic-media ${
-                processStage === "scanning" ? "is-scanning" : ""
-              } ${showDetectedShapes ? "has-detections" : ""}`}
+              className={`media-frame cosmic-media !min-h-0 h-full max-h-full ${
+                screenMode === "card" ? "hidden" : ""
+              } ${processStage === "scanning" ? "is-scanning" : ""} ${
+                showDetectedShapes ? "has-detections" : ""
+              }`}
             >
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                className={`camera-feed ${showLiveCamera ? "" : "is-hidden"}`}
-              />
-
-              {showCapturedFrame && (
-                <img
-                  ref={imageRef}
-                  src={capturedImage ?? ""}
-                  alt="Kosmiczne znalezisko w skanerze"
-                  className="camera-feed captured-feed"
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  className={`camera-feed !max-h-full ${showLiveCamera ? "" : "is-hidden"}`}
                 />
-              )}
 
-              {(processStage === "scanning" ||
-                processStage === "object_detected" ||
-                (processStage === "gradcam_result" && !showLightMap)) && (
-                <div className="scan-overlay" aria-hidden="true">
-                  <div className="scan-grid" />
-                  <div className="scan-line" />
-                </div>
-              )}
-
-              {screenMode === "analysis" && showLightMap && (
-                <div className="light-map-panel">
-                  <p>Świetlna mapa AI</p>
+                {showCapturedFrame && (
                   <img
-                    src={result?.explanation_image ?? ""}
-                    alt="Świetlna mapa pokazuje miejsca ważne dla AI"
-                    className="gradcam-image"
+                    ref={imageRef}
+                    src={capturedImage ?? ""}
+                    alt="Kosmiczne znalezisko w skanerze"
+                    className="camera-feed captured-feed !max-h-full"
                   />
-                </div>
-              )}
+                )}
 
-              {showDetectedShapes &&
-                result?.detections?.map((det, index) => {
-                  return (
-                    <div
-                      key={`${det.label}-${index}`}
-                      className="yolo-box"
-                      style={{
-                        left: det.x1 * imageMetrics.scaleX,
-                        top: det.y1 * imageMetrics.scaleY,
-                        width: (det.x2 - det.x1) * imageMetrics.scaleX,
-                        height: (det.y2 - det.y1) * imageMetrics.scaleY,
-                      }}
-                    >
-                      <span>
-                        {softenArtifactWords(det.label)} ({Math.round(det.confidence * 100)}%)
-                      </span>
-                    </div>
-                  );
-                })}
+                {(processStage === "scanning" ||
+                  processStage === "object_detected" ||
+                  (processStage === "gradcam_result" && !showLightMap)) && (
+                  <div className="scan-overlay" aria-hidden="true">
+                    <div className="scan-grid" />
+                    <div className="scan-line" />
+                  </div>
+                )}
+
+                {screenMode === "analysis" && showLightMap && (
+                  <div className="light-map-panel">
+                    <p>Świetlna mapa AI</p>
+                    <img
+                      src={result?.explanation_image ?? ""}
+                      alt="Świetlna mapa pokazuje miejsca ważne dla AI"
+                      className="gradcam-image"
+                    />
+                  </div>
+                )}
+
+                {showDetectedShapes &&
+                  result?.detections?.map((det, index) => {
+                    return (
+                      <div
+                        key={`${det.label}-${index}`}
+                        className="yolo-box"
+                        style={{
+                          left: det.x1 * imageMetrics.scaleX,
+                          top: det.y1 * imageMetrics.scaleY,
+                          width: (det.x2 - det.x1) * imageMetrics.scaleX,
+                          height: (det.y2 - det.y1) * imageMetrics.scaleY,
+                        }}
+                      >
+                        <span>
+                          {softenArtifactWords(det.label)} ({Math.round(det.confidence * 100)}%)
+                        </span>
+                      </div>
+                    );
+                  })}
             </div>
           </div>
         </section>
@@ -808,16 +829,10 @@ export default function Scanner() {
       {showCelebrationModal && (
         <div className="cosmic-modal-backdrop" role="presentation">
           <div
-            className="cosmic-modal"
+            className="cosmic-modal !grid-cols-1 !max-h-[82vh] w-[min(560px,92vw)] text-center"
             role="dialog"
             aria-modal="true"
             aria-labelledby="celebration-title"
-            style={{
-              gridTemplateColumns: "1fr",
-              minHeight: "min(560px, 88vh)",
-              width: "min(720px, 100%)",
-              textAlign: "center",
-            }}
           >
             <button
               type="button"
@@ -830,12 +845,7 @@ export default function Scanner() {
 
             <div
               aria-hidden="true"
-              style={{
-                position: "absolute",
-                inset: 0,
-                overflow: "hidden",
-                pointerEvents: "none",
-              }}
+              className="pointer-events-none absolute inset-0 overflow-hidden"
             >
               {celebrationConfetti.map((spark, index) => (
                 <span
@@ -856,36 +866,22 @@ export default function Scanner() {
             </div>
 
             <div
-              className="modal-story-panel"
-              style={{
-                position: "relative",
-                zIndex: 1,
-                display: "grid",
-                minHeight: "inherit",
-                placeItems: "center",
-                gap: "18px",
-              }}
+              className="modal-story-panel relative z-[1] grid place-items-center gap-4 !p-[clamp(24px,4vh,34px)]"
             >
               <div>
                 <p className="cosmic-kicker">Misja zakończona</p>
                 <h2 id="celebration-title">Brawooo! 🚀</h2>
-                <p className="stage-copy" style={{ marginInline: "auto" }}>
+                <p className="stage-copy mx-auto">
                   Twoje kosmiczne znalezisko trafiło do rankingu!
                 </p>
               </div>
 
               <div
-                className="stage-detail"
+                className="stage-detail !m-0 grid w-[min(440px,100%)] gap-3"
                 aria-live="polite"
-                style={{
-                  display: "grid",
-                  gap: "12px",
-                  width: "min(440px, 100%)",
-                  margin: 0,
-                }}
               >
-                <p style={{ margin: 0 }}>Zdobyte punkty: +{result?.artifact?.xp ?? 0} XP</p>
-                <p style={{ margin: 0 }}>
+                <p className="m-0">Zdobyte punkty: +{result?.artifact?.xp ?? 0} XP</p>
+                <p className="m-0">
                   {leaderboardPosition
                     ? `Zająłeś/Zajęłaś miejsce: #${leaderboardPosition}`
                     : "Sprawdź swoje miejsce na drugim monitorze!"}
