@@ -85,13 +85,12 @@ const missionSteps = [
 ];
 
 const scanStageDurationsMs = {
-  imageCapture: 2000,
-  shapeSearch: 2000,
+  imageCapture: 5000,
+  shapeSearch: 5000,
   heatmapAnalysis: 5000,
-  cardGeneration: 3000,
+  cardGeneration: 8000,
+  cardVisible: 5000,
 } as const;
-
-const celebrationButtonDelayMs = 2500;
 
 const celebrationConfetti = [
   { icon: "✦", top: "10%", left: "12%", color: "var(--moon)", size: "2rem", speed: "7s" },
@@ -103,17 +102,7 @@ const celebrationConfetti = [
   { icon: "✶", top: "82%", left: "42%", color: "var(--pink)", size: "2.1rem", speed: "8.2s" },
 ] as const;
 
-const delay = (ms: number) =>
-  new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
-
-const waitForMinimumStage = async (stageStartedAt: number, minimumDurationMs: number) => {
-  const remainingTime = minimumDurationMs - (performance.now() - stageStartedAt);
-  if (remainingTime > 0) {
-    await delay(remainingTime);
-  }
-};
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const normalizeLeaderboardPosition = (value: unknown) => {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
@@ -214,7 +203,6 @@ export default function Scanner() {
   const countdownStartRef = useRef<number | null>(null);
   const isPausedRef = useRef(false);
   const isScanningRef = useRef(false);
-  const celebrationButtonTimerRef = useRef<number | null>(null);
 
   const screenMode = getScreenMode(hasStarted, processStage);
   const missionStepIndex = getMissionStepIndex(screenMode);
@@ -315,26 +303,7 @@ export default function Scanner() {
     setStageDetail(stageMessages.waiting);
   };
 
-  const openCelebrationModal = useCallback((position: number | null) => {
-    if (celebrationButtonTimerRef.current) {
-      window.clearTimeout(celebrationButtonTimerRef.current);
-    }
-
-    setLeaderboardPosition(position);
-    setShowNextTreasureButton(false);
-    setShowCelebrationModal(true);
-    celebrationButtonTimerRef.current = window.setTimeout(() => {
-      setShowNextTreasureButton(true);
-      celebrationButtonTimerRef.current = null;
-    }, celebrationButtonDelayMs);
-  }, []);
-
   const resetScannerFlow = useCallback(() => {
-    if (celebrationButtonTimerRef.current) {
-      window.clearTimeout(celebrationButtonTimerRef.current);
-      celebrationButtonTimerRef.current = null;
-    }
-
     setShowCelebrationModal(false);
     setShowNextTreasureButton(false);
     setLeaderboardPosition(null);
@@ -389,19 +358,12 @@ export default function Scanner() {
 
     isScanningRef.current = true;
     setProcessStage("scanning");
-    setStageDetail("Skaner przechwytuje dokładnie ten kadr do analizy.");
-    setResult(null);
+    setStageDetail("Skaner wysyła przechwycony kadr do kosmicznego laboratorium.");
 
     try {
       const blob = await fetch(targetImage).then((res) => res.blob());
       const formData = new FormData();
       formData.append("file", blob, "capture.jpg");
-
-      await delay(scanStageDurationsMs.imageCapture);
-
-      setProcessStage("yolo_result");
-      setStageDetail("Model AI szuka kształtów i konturów znaleziska.");
-      const shapeStageStartedAt = performance.now();
 
       const response = await fetch(
         `http://localhost:8000/api/detect?model_name=${selectedModelRef.current}`,
@@ -413,7 +375,14 @@ export default function Scanner() {
 
       const data = (await response.json()) as ScanResult;
       setResult(data);
-      await waitForMinimumStage(shapeStageStartedAt, scanStageDurationsMs.shapeSearch);
+
+      setProcessStage("scanning");
+      setStageDetail("Skaner przechwytuje dokładnie ten kadr do analizy.");
+      await wait(scanStageDurationsMs.imageCapture);
+
+      setProcessStage("yolo_result");
+      setStageDetail("Model AI szuka kształtów i konturów znaleziska.");
+      await wait(scanStageDurationsMs.shapeSearch);
 
       setStageDetail(
         data.detections?.length
@@ -427,11 +396,11 @@ export default function Scanner() {
           ? "Mapa cieplna pokazuje, gdzie AI widzi najważniejsze cechy."
           : "Heatmapy brak, więc skaner pokazuje zdjęcie z neonową analizą."
       );
-      await delay(scanStageDurationsMs.heatmapAnalysis);
+      await wait(scanStageDurationsMs.heatmapAnalysis);
 
       setProcessStage("gemini_result");
       setStageDetail("Gemini tworzy opis i moc karty znaleziska.");
-      await delay(scanStageDurationsMs.cardGeneration);
+      await wait(scanStageDurationsMs.cardGeneration);
 
       if (data.artifact?.error) {
         setProcessStage("error");
@@ -442,6 +411,7 @@ export default function Scanner() {
       if (data.artifact) {
         setProcessStage("card_result");
         setStageDetail(stageMessages.card_result);
+        await wait(scanStageDurationsMs.cardVisible);
 
         try {
           const leaderboardResponse = await fetch("http://localhost:8000/api/leaderboard/add", {
@@ -465,11 +435,15 @@ export default function Scanner() {
           }
 
           const leaderboardData = (await leaderboardResponse.json()) as LeaderboardAddResponse;
+          setLeaderboardPosition(getLeaderboardPosition(leaderboardData));
           setStageDetail("Kosmiczne znalezisko zapisane w rankingu.");
-          openCelebrationModal(getLeaderboardPosition(leaderboardData));
         } catch (dbError) {
           console.error("Nie udało się zapisać w bazie:", dbError);
+          setLeaderboardPosition(null);
         }
+
+        setShowNextTreasureButton(true);
+        setShowCelebrationModal(true);
       }
     } catch (error) {
       console.error("Błąd podczas skanowania:", error);
@@ -478,7 +452,7 @@ export default function Scanner() {
     } finally {
       isScanningRef.current = false;
     }
-  }, [capturedImage, openCelebrationModal]);
+  }, [capturedImage]);
 
   const handleAuthorChange = (e: ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -493,14 +467,6 @@ export default function Scanner() {
   useEffect(() => {
     handleScanRef.current = handleScan;
   }, [handleScan]);
-
-  useEffect(() => {
-    return () => {
-      if (celebrationButtonTimerRef.current) {
-        window.clearTimeout(celebrationButtonTimerRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     const image = imageRef.current;
