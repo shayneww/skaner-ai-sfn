@@ -7,6 +7,7 @@ type ScanStage =
   | "scanning"
   | "yolo_result"
   | "gradcam_result"
+  | "activation_grid"
   | "gemini_result"
   | "card_result"
   | "error";
@@ -56,6 +57,7 @@ const stageMessages: Record<ScanStage, string> = {
   scanning: "Skaner przechwytuje obraz",
   yolo_result: "Model AI szuka kształtów",
   gradcam_result: "Mapa cieplna / AI bada cechy skarbu",
+  activation_grid: "Siatka aktywacji AI",
   gemini_result: "Gemini tworzy kartę znaleziska",
   card_result: "Odkryto nowe kosmiczne znalezisko!",
   error: "Kosmiczny skaner potrzebuje pomocy",
@@ -85,11 +87,12 @@ const missionSteps = [
 ];
 
 const scanStageDurationsMs = {
-  imageCapture: 10000,
-  shapeSearch: 10000,
-  heatmapAnalysis: 10000,
-  cardGeneration: 10000,
-  cardVisible: 10000,
+  imageCapture: 15000,
+  shapeSearch: 15000,
+  heatmapAnalysis: 15000,
+  activationGrid: 15000,
+  cardGeneration: 15000,
+  cardVisible: 15000,
 } as const;
 
 const celebrationConfetti = [
@@ -101,6 +104,11 @@ const celebrationConfetti = [
   { icon: "★", top: "70%", left: "82%", color: "var(--moon)", size: "1.9rem", speed: "6.8s" },
   { icon: "✶", top: "82%", left: "42%", color: "var(--pink)", size: "2.1rem", speed: "8.2s" },
 ] as const;
+
+const activationValues = Array.from({ length: 80 }, (_, index) => {
+  const wave = Math.sin(index * 1.73) * 0.32 + Math.cos(index * 0.41) * 0.21 + 0.48;
+  return Math.max(0.05, Math.min(0.98, Number(wave.toFixed(2))));
+});
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -155,6 +163,7 @@ const getScreenMode = (hasStarted: boolean, processStage: ScanStage): ScreenMode
   if (
     processStage === "yolo_result" ||
     processStage === "gradcam_result" ||
+    processStage === "activation_grid" ||
     processStage === "gemini_result"
   ) {
     return "analysis";
@@ -172,6 +181,99 @@ const getMissionStepIndex = (screenMode: ScreenMode) => {
   if (screenMode === "card") return 4;
   return 1;
 };
+
+const getActivationCellClass = (value: number) => {
+  if (value >= 0.82) {
+    return "border-[#ffe78a]/70 bg-[#ffe78a]/75 text-[#081338] shadow-[0_0_24px_rgba(255,231,138,0.44)]";
+  }
+
+  if (value >= 0.62) {
+    return "border-[#76ffc8]/60 bg-[#76ffc8]/45 text-white shadow-[0_0_22px_rgba(118,255,200,0.34)]";
+  }
+
+  if (value >= 0.38) {
+    return "border-[#8bf4ff]/45 bg-[#8bf4ff]/24 text-[#dffbff] shadow-[0_0_18px_rgba(139,244,255,0.2)]";
+  }
+
+  return "border-[#ff8ad8]/30 bg-[#ff8ad8]/12 text-[#ffd8f4]";
+};
+
+function AiVisionGrid({ capturedImage, processStage }: {
+  capturedImage: string | null;
+  processStage: ScanStage;
+}) {
+  const heading =
+    processStage === "activation_grid"
+      ? "Mapa aktywacji neuronów"
+      : "Wykrywanie kształtów i wzorców";
+
+  const detail =
+    processStage === "activation_grid"
+      ? "Najważniejsze cechy rozświetlają się na mapie"
+      : "AI analizuje wzorce obrazu...";
+
+  return (
+    <div className="pointer-events-none absolute inset-4 z-[3] grid grid-cols-[minmax(190px,0.72fr)_minmax(300px,1.28fr)] gap-4 rounded-[26px] border border-[#8bf4ff]/30 bg-[#02081c]/78 p-4 shadow-[0_0_52px_rgba(139,244,255,0.18)] backdrop-blur-md">
+      <div className="grid min-h-0 content-between overflow-hidden rounded-[22px] border border-[#ffe78a]/25 bg-[#040c28]/80 p-4">
+        <div>
+          <p className="m-0 text-[0.7rem] font-black uppercase tracking-[0.18em] text-[#ffe78a]">
+            Obraz wejściowy
+          </p>
+          <p className="mt-2 text-[clamp(1.2rem,2vw,2rem)] font-black uppercase leading-none text-white">
+            Strefa skanowania
+          </p>
+        </div>
+
+        <div className="relative mt-4 aspect-[4/3] overflow-hidden rounded-[18px] border border-[#8bf4ff]/25 bg-[#06133c]">
+          {capturedImage ? (
+            <img
+              src={capturedImage}
+              alt=""
+              className="h-full w-full object-cover opacity-50 mix-blend-screen"
+            />
+          ) : (
+            <div className="grid h-full place-items-center text-sm font-black uppercase tracking-[0.14em] text-[#a9c8f7]">
+              Kamera live
+            </div>
+          )}
+          <div className="absolute inset-0 bg-[linear-gradient(rgba(139,244,255,0.16)_1px,transparent_1px),linear-gradient(90deg,rgba(139,244,255,0.16)_1px,transparent_1px)] bg-[length:22px_22px]" />
+          <div className="absolute left-0 right-0 top-1/2 h-[3px] bg-gradient-to-r from-transparent via-[#8bf4ff] to-transparent shadow-[0_0_24px_rgba(139,244,255,0.9)]" />
+        </div>
+      </div>
+
+      <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 rounded-[22px] border border-[#76ffc8]/25 bg-[#05102f]/82 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="m-0 text-[0.7rem] font-black uppercase tracking-[0.18em] text-[#8bf4ff]">
+              {heading}
+            </p>
+            <p className="m-0 mt-1 text-sm font-bold text-[#a9c8f7]">{detail}</p>
+          </div>
+          <span className="rounded-full border border-[#76ffc8]/35 bg-[#76ffc8]/12 px-3 py-1 text-xs font-black uppercase tracking-[0.12em] text-[#d9fff1]">
+            confidence map
+          </span>
+        </div>
+
+        <div className="grid min-h-0 grid-cols-10 gap-1.5">
+          {activationValues.map((value, index) => (
+            <span
+              key={`${value}-${index}`}
+              className={`grid min-h-0 place-items-center rounded-md border px-1 text-[clamp(0.52rem,0.72vw,0.76rem)] font-black tabular-nums ${getActivationCellClass(value)}`}
+            >
+              {value.toFixed(2)}
+            </span>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center text-[0.68rem] font-black uppercase tracking-[0.12em] text-[#a9c8f7]">
+          <span className="rounded-full border border-[#ff8ad8]/25 bg-[#ff8ad8]/10 px-2 py-1">niska</span>
+          <span className="rounded-full border border-[#8bf4ff]/25 bg-[#8bf4ff]/10 px-2 py-1">średnia</span>
+          <span className="rounded-full border border-[#ffe78a]/30 bg-[#ffe78a]/12 px-2 py-1">wysoka</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Scanner() {
   const [serverStatus, setServerStatus] = useState("React nie widzi serwera");
@@ -224,10 +326,7 @@ export default function Scanner() {
   const showLightMap = Boolean(
     hasAnalyzedImage &&
       result?.explanation_image &&
-      (processStage === "gradcam_result" ||
-        processStage === "gemini_result" ||
-        processStage === "card_result" ||
-        processStage === "error")
+      processStage === "gradcam_result"
   );
   const showCardResult = Boolean(
     processStage === "card_result" && result?.artifact && !result.artifact.error
@@ -239,7 +338,9 @@ export default function Scanner() {
         ? result?.explanation_image
           ? "AI podświetla najważniejsze miejsca na mapie cieplnej..."
           : "Heatmapy brak, więc skaner uruchamia neonową analizę zdjęcia..."
-        : processStage === "gemini_result" && result?.artifact && !result.artifact.error
+        : processStage === "activation_grid"
+          ? "AI analizuje wzorce obrazu..."
+          : processStage === "gemini_result" && result?.artifact && !result.artifact.error
         ? "Składam kosmiczną Kartę Odkrywcy..."
         : "";
 
@@ -397,6 +498,10 @@ export default function Scanner() {
           : "Heatmapy brak, więc skaner pokazuje zdjęcie z neonową analizą."
       );
       await wait(scanStageDurationsMs.heatmapAnalysis);
+
+      setProcessStage("activation_grid");
+      setStageDetail("Siatka aktywacji pokazuje, które wzorce AI uznała za ważne.");
+      await wait(scanStageDurationsMs.activationGrid);
 
       setProcessStage("gemini_result");
       setStageDetail("Gemini tworzy opis i moc karty znaleziska.");
@@ -726,18 +831,18 @@ export default function Scanner() {
                   aria-label="Karta Odkrywcy"
                 >
                   <p className="storybook-kicker">Karta Odkrywcy</p>
-                  <h2>{softenArtifactWords(result?.artifact?.name)}</h2>
+                  <h2>{result?.artifact?.name}</h2>
                   <p className="storybook-rarity">
-                    Klasa: {softenArtifactWords(result?.artifact?.rarity)}
+                    Klasa: {result?.artifact?.rarity}
                   </p>
 
                   <div className="storybook-details">
                     <p className="storybook-detail-label">Magiczna moc:</p>
-                    <p>{softenArtifactWords(result?.artifact?.power)}</p>
+                    <p>{result?.artifact?.power}</p>
 
                     <p className="storybook-detail-label">Opowieść:</p>
                     <p className="storybook-description">
-                      {softenArtifactWords(result?.artifact?.description)}
+                      {result?.artifact?.description}
                     </p>
                   </div>
 
@@ -789,6 +894,10 @@ export default function Scanner() {
                     <div className="scan-grid" />
                     <div className="scan-line" />
                   </div>
+                )}
+
+                {processStage === "activation_grid" && (
+                  <AiVisionGrid capturedImage={capturedImage} processStage={processStage} />
                 )}
 
                 {screenMode === "analysis" && showLightMap && (
@@ -880,7 +989,7 @@ export default function Scanner() {
                 className="stage-detail !m-0 grid w-[min(440px,100%)] gap-3"
                 aria-live="polite"
               >
-                <p className="m-0">Zdobyte punkty: +{result?.artifact?.xp ?? 0} XP</p>
+                <p className="m-0">Zdobyte punkty: +{result?.artifact?.xp} XP</p>
                 <p className="m-0">
                   {leaderboardPosition
                     ? `Zająłeś/Zajęłaś miejsce: #${leaderboardPosition}`
