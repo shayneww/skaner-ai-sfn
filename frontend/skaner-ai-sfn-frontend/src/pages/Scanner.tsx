@@ -36,6 +36,17 @@ type ScanResult = {
   explanation_image?: string | null;
 };
 
+type LeaderboardAddResponse = {
+  position?: unknown;
+  rank?: unknown;
+  place?: unknown;
+  entry?: {
+    position?: unknown;
+    rank?: unknown;
+    place?: unknown;
+  } | null;
+};
+
 type ScreenMode = "start" | "prepare" | "scanning" | "analysis" | "card" | "error";
 
 const stageMessages: Record<ScanStage, string> = {
@@ -80,6 +91,18 @@ const scanStageDurationsMs = {
   cardGeneration: 3000,
 } as const;
 
+const celebrationButtonDelayMs = 2500;
+
+const celebrationConfetti = [
+  { icon: "✦", top: "10%", left: "12%", color: "var(--moon)", size: "2rem", speed: "7s" },
+  { icon: "★", top: "18%", left: "78%", color: "var(--star)", size: "2.2rem", speed: "8s" },
+  { icon: "✶", top: "32%", left: "8%", color: "var(--pink)", size: "1.8rem", speed: "6s" },
+  { icon: "🚀", top: "20%", left: "48%", color: "var(--star)", size: "2.4rem", speed: "9s" },
+  { icon: "✦", top: "62%", left: "14%", color: "var(--green)", size: "2rem", speed: "7.5s" },
+  { icon: "★", top: "70%", left: "82%", color: "var(--moon)", size: "1.9rem", speed: "6.8s" },
+  { icon: "✶", top: "82%", left: "42%", color: "var(--pink)", size: "2.1rem", speed: "8.2s" },
+] as const;
+
 const delay = (ms: number) =>
   new Promise((resolve) => {
     window.setTimeout(resolve, ms);
@@ -90,6 +113,39 @@ const waitForMinimumStage = async (stageStartedAt: number, minimumDurationMs: nu
   if (remainingTime > 0) {
     await delay(remainingTime);
   }
+};
+
+const normalizeLeaderboardPosition = (value: unknown) => {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return Math.trunc(value);
+  }
+
+  if (typeof value === "string") {
+    const parsedValue = Number.parseInt(value, 10);
+    if (Number.isFinite(parsedValue) && parsedValue > 0) {
+      return parsedValue;
+    }
+  }
+
+  return null;
+};
+
+const getLeaderboardPosition = (payload: LeaderboardAddResponse) => {
+  const candidates = [
+    payload.position,
+    payload.rank,
+    payload.place,
+    payload.entry?.position,
+    payload.entry?.rank,
+    payload.entry?.place,
+  ];
+
+  for (const candidate of candidates) {
+    const position = normalizeLeaderboardPosition(candidate);
+    if (position) return position;
+  }
+
+  return null;
 };
 
 const softenArtifactWords = (value?: string | number | null) =>
@@ -139,6 +195,9 @@ export default function Scanner() {
   const [selectedModel, setSelectedModel] = useState("yolov8");
   const [author, setAuthor] = useState("Odkrywca");
   const [isAutoPaused, setIsAutoPaused] = useState(false);
+  const [showCelebrationModal, setShowCelebrationModal] = useState(false);
+  const [showNextTreasureButton, setShowNextTreasureButton] = useState(false);
+  const [leaderboardPosition, setLeaderboardPosition] = useState<number | null>(null);
 
   const selectedModelRef = useRef("yolov8");
   const authorRef = useRef("Odkrywca");
@@ -155,6 +214,7 @@ export default function Scanner() {
   const countdownStartRef = useRef<number | null>(null);
   const isPausedRef = useRef(false);
   const isScanningRef = useRef(false);
+  const celebrationButtonTimerRef = useRef<number | null>(null);
 
   const screenMode = getScreenMode(hasStarted, processStage);
   const missionStepIndex = getMissionStepIndex(screenMode);
@@ -255,6 +315,46 @@ export default function Scanner() {
     setStageDetail(stageMessages.waiting);
   };
 
+  const openCelebrationModal = useCallback((position: number | null) => {
+    if (celebrationButtonTimerRef.current) {
+      window.clearTimeout(celebrationButtonTimerRef.current);
+    }
+
+    setLeaderboardPosition(position);
+    setShowNextTreasureButton(false);
+    setShowCelebrationModal(true);
+    celebrationButtonTimerRef.current = window.setTimeout(() => {
+      setShowNextTreasureButton(true);
+      celebrationButtonTimerRef.current = null;
+    }, celebrationButtonDelayMs);
+  }, []);
+
+  const resetScannerFlow = useCallback(() => {
+    if (celebrationButtonTimerRef.current) {
+      window.clearTimeout(celebrationButtonTimerRef.current);
+      celebrationButtonTimerRef.current = null;
+    }
+
+    setShowCelebrationModal(false);
+    setShowNextTreasureButton(false);
+    setLeaderboardPosition(null);
+    setCapturedImage(null);
+    setResult(null);
+    setImageMetrics({ scaleX: 1, scaleY: 1 });
+    setProcessStage("waiting");
+    setStageDetail(stageMessages.waiting);
+    setHasStarted(true);
+    setIsAutoPaused(false);
+
+    capturedImageRef.current = null;
+    resultRef.current = null;
+    hasMovedRef.current = false;
+    countdownStartRef.current = null;
+    previousFrameRef.current = null;
+    isPausedRef.current = false;
+    isScanningRef.current = false;
+  }, []);
+
   const capturePhoto = useCallback((): string | null => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -344,7 +444,7 @@ export default function Scanner() {
         setStageDetail(stageMessages.card_result);
 
         try {
-          await fetch("http://localhost:8000/api/leaderboard/add", {
+          const leaderboardResponse = await fetch("http://localhost:8000/api/leaderboard/add", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -359,7 +459,14 @@ export default function Scanner() {
               raw_image_base64: targetImage,
             }),
           });
+
+          if (!leaderboardResponse.ok) {
+            throw new Error(`Leaderboard save failed: ${leaderboardResponse.status}`);
+          }
+
+          const leaderboardData = (await leaderboardResponse.json()) as LeaderboardAddResponse;
           setStageDetail("Kosmiczne znalezisko zapisane w rankingu.");
+          openCelebrationModal(getLeaderboardPosition(leaderboardData));
         } catch (dbError) {
           console.error("Nie udało się zapisać w bazie:", dbError);
         }
@@ -371,7 +478,7 @@ export default function Scanner() {
     } finally {
       isScanningRef.current = false;
     }
-  }, [capturedImage]);
+  }, [capturedImage, openCelebrationModal]);
 
   const handleAuthorChange = (e: ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -386,6 +493,14 @@ export default function Scanner() {
   useEffect(() => {
     handleScanRef.current = handleScan;
   }, [handleScan]);
+
+  useEffect(() => {
+    return () => {
+      if (celebrationButtonTimerRef.current) {
+        window.clearTimeout(celebrationButtonTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const image = imageRef.current;
@@ -722,6 +837,103 @@ export default function Scanner() {
             </div>
           </div>
         </section>
+      )}
+
+      {showCelebrationModal && (
+        <div className="cosmic-modal-backdrop" role="presentation">
+          <div
+            className="cosmic-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="celebration-title"
+            style={{
+              gridTemplateColumns: "1fr",
+              minHeight: "min(560px, 88vh)",
+              width: "min(720px, 100%)",
+              textAlign: "center",
+            }}
+          >
+            <button
+              type="button"
+              className="modal-close"
+              onClick={resetScannerFlow}
+              aria-label="Zamknij okienko Brawooo"
+            >
+              ✕
+            </button>
+
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                overflow: "hidden",
+                pointerEvents: "none",
+              }}
+            >
+              {celebrationConfetti.map((spark, index) => (
+                <span
+                  key={`${spark.icon}-${index}`}
+                  style={{
+                    position: "absolute",
+                    top: spark.top,
+                    left: spark.left,
+                    color: spark.color,
+                    fontSize: spark.size,
+                    filter: "drop-shadow(0 0 16px currentColor)",
+                    animation: `slowSpin ${spark.speed} linear infinite`,
+                  }}
+                >
+                  {spark.icon}
+                </span>
+              ))}
+            </div>
+
+            <div
+              className="modal-story-panel"
+              style={{
+                position: "relative",
+                zIndex: 1,
+                display: "grid",
+                minHeight: "inherit",
+                placeItems: "center",
+                gap: "18px",
+              }}
+            >
+              <div>
+                <p className="cosmic-kicker">Misja zakończona</p>
+                <h2 id="celebration-title">Brawooo! 🚀</h2>
+                <p className="stage-copy" style={{ marginInline: "auto" }}>
+                  Twoje kosmiczne znalezisko trafiło do rankingu!
+                </p>
+              </div>
+
+              <div
+                className="stage-detail"
+                aria-live="polite"
+                style={{
+                  display: "grid",
+                  gap: "12px",
+                  width: "min(440px, 100%)",
+                  margin: 0,
+                }}
+              >
+                <p style={{ margin: 0 }}>Zdobyte punkty: +{result?.artifact?.xp ?? 0} XP</p>
+                <p style={{ margin: 0 }}>
+                  {leaderboardPosition
+                    ? `Zająłeś/Zajęłaś miejsce: #${leaderboardPosition}`
+                    : "Sprawdź swoje miejsce na drugim monitorze!"}
+                </p>
+              </div>
+
+              {showNextTreasureButton && (
+                <button type="button" className="primary-button giant-button" onClick={resetScannerFlow}>
+                  Skanuj kolejny skarb
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );
