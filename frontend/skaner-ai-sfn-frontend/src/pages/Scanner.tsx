@@ -7,6 +7,7 @@ type ScanStage =
   | "scanning"
   | "yolo_result"
   | "gradcam_result"
+  | "gemini_result"
   | "card_result"
   | "error";
 
@@ -41,9 +42,10 @@ const stageMessages: Record<ScanStage, string> = {
   idle: "Budzenie kosmicznego skanera...",
   waiting: "Przygotuj kosmiczne znalezisko",
   object_detected: "Nie ruszaj skarbu, zaraz wykonamy zdjęcie",
-  scanning: "Skaner obserwuje przestrzeń...",
-  yolo_result: "Sztuczna inteligencja bada magiczne cechy",
-  gradcam_result: "Mapa świetlnych wskazówek jest gotowa",
+  scanning: "Skaner przechwytuje obraz",
+  yolo_result: "Model AI szuka kształtów",
+  gradcam_result: "Mapa cieplna / AI bada cechy skarbu",
+  gemini_result: "Gemini tworzy kartę znaleziska",
   card_result: "Odkryto nowe kosmiczne znalezisko!",
   error: "Kosmiczny skaner potrzebuje pomocy",
 };
@@ -54,7 +56,7 @@ const stageCopy: Record<ScreenMode, string> = {
   prepare:
     "Połóż skarb albo magiczny przedmiot w świecącym oknie. Autoskaner sam poczeka, aż obraz będzie spokojny.",
   scanning:
-    "Zdjęcie trafiło do kosmicznego laboratorium. Skaner sprawdza kształty i szuka tajemnych śladów.",
+    "Zdjęcie trafiło do kosmicznego laboratorium. Skaner zatrzymuje kadr przed dalszą analizą.",
   analysis:
     "Sztuczna inteligencja bada magiczne cechy i rysuje świetlną mapę najważniejszych miejsc.",
   card:
@@ -71,12 +73,24 @@ const missionSteps = [
   "Karta odkrywcy",
 ];
 
-const revealDelayMs = 900;
+const scanStageDurationsMs = {
+  imageCapture: 2000,
+  shapeSearch: 2000,
+  heatmapAnalysis: 5000,
+  cardGeneration: 3000,
+} as const;
 
 const delay = (ms: number) =>
   new Promise((resolve) => {
     window.setTimeout(resolve, ms);
   });
+
+const waitForMinimumStage = async (stageStartedAt: number, minimumDurationMs: number) => {
+  const remainingTime = minimumDurationMs - (performance.now() - stageStartedAt);
+  if (remainingTime > 0) {
+    await delay(remainingTime);
+  }
+};
 
 const softenArtifactWords = (value?: string | number | null) =>
   String(value ?? "")
@@ -93,7 +107,11 @@ const softenArtifactWords = (value?: string | number | null) =>
 const getScreenMode = (hasStarted: boolean, processStage: ScanStage): ScreenMode => {
   if (!hasStarted) return "start";
   if (processStage === "scanning") return "scanning";
-  if (processStage === "yolo_result" || processStage === "gradcam_result") {
+  if (
+    processStage === "yolo_result" ||
+    processStage === "gradcam_result" ||
+    processStage === "gemini_result"
+  ) {
     return "analysis";
   }
   if (processStage === "card_result") return "card";
@@ -159,6 +177,7 @@ export default function Scanner() {
     hasAnalyzedImage &&
       result?.explanation_image &&
       (processStage === "gradcam_result" ||
+        processStage === "gemini_result" ||
         processStage === "card_result" ||
         processStage === "error")
   );
@@ -166,9 +185,13 @@ export default function Scanner() {
     processStage === "card_result" && result?.artifact && !result.artifact.error
   );
   const nextRevealMessage =
-    processStage === "yolo_result" && result?.explanation_image
-      ? "Rysuję świetlną mapę magicznych cech..."
-      : processStage === "gradcam_result" && result?.artifact && !result.artifact.error
+    processStage === "yolo_result"
+      ? "Model AI porównuje kształty i kontury skarbu..."
+      : processStage === "gradcam_result"
+        ? result?.explanation_image
+          ? "AI podświetla najważniejsze miejsca na mapie cieplnej..."
+          : "Heatmapy brak, więc skaner uruchamia neonową analizę zdjęcia..."
+        : processStage === "gemini_result" && result?.artifact && !result.artifact.error
         ? "Składam kosmiczną Kartę Odkrywcy..."
         : "";
 
@@ -266,13 +289,19 @@ export default function Scanner() {
 
     isScanningRef.current = true;
     setProcessStage("scanning");
-    setStageDetail(stageMessages.scanning);
+    setStageDetail("Skaner przechwytuje dokładnie ten kadr do analizy.");
     setResult(null);
 
     try {
       const blob = await fetch(targetImage).then((res) => res.blob());
       const formData = new FormData();
       formData.append("file", blob, "capture.jpg");
+
+      await delay(scanStageDurationsMs.imageCapture);
+
+      setProcessStage("yolo_result");
+      setStageDetail("Model AI szuka kształtów i konturów znaleziska.");
+      const shapeStageStartedAt = performance.now();
 
       const response = await fetch(
         `http://localhost:8000/api/detect?model_name=${selectedModelRef.current}`,
@@ -284,19 +313,25 @@ export default function Scanner() {
 
       const data = (await response.json()) as ScanResult;
       setResult(data);
+      await waitForMinimumStage(shapeStageStartedAt, scanStageDurationsMs.shapeSearch);
 
-      setProcessStage("yolo_result");
       setStageDetail(
         data.detections?.length
           ? "Księżycowy Tropiciel znalazł kształty skarbu."
           : "Tropiciel nie znalazł jeszcze wyraźnych kształtów."
       );
 
-      if (data.explanation_image) {
-        await delay(revealDelayMs);
-        setProcessStage("gradcam_result");
-        setStageDetail(stageMessages.gradcam_result);
-      }
+      setProcessStage("gradcam_result");
+      setStageDetail(
+        data.explanation_image
+          ? "Mapa cieplna pokazuje, gdzie AI widzi najważniejsze cechy."
+          : "Heatmapy brak, więc skaner pokazuje zdjęcie z neonową analizą."
+      );
+      await delay(scanStageDurationsMs.heatmapAnalysis);
+
+      setProcessStage("gemini_result");
+      setStageDetail("Gemini tworzy opis i moc karty znaleziska.");
+      await delay(scanStageDurationsMs.cardGeneration);
 
       if (data.artifact?.error) {
         setProcessStage("error");
@@ -305,7 +340,6 @@ export default function Scanner() {
       }
 
       if (data.artifact) {
-        await delay(revealDelayMs);
         setProcessStage("card_result");
         setStageDetail(stageMessages.card_result);
 
@@ -646,7 +680,9 @@ export default function Scanner() {
                 />
               )}
 
-              {(processStage === "scanning" || processStage === "object_detected") && (
+              {(processStage === "scanning" ||
+                processStage === "object_detected" ||
+                (processStage === "gradcam_result" && !showLightMap)) && (
                 <div className="scan-overlay" aria-hidden="true">
                   <div className="scan-grid" />
                   <div className="scan-line" />
