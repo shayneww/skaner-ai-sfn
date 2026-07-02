@@ -587,7 +587,7 @@ export default function Scanner() {
             }
           } else if (!capturedImageRef.current && !resultRef.current) {
             setProcessStage("waiting");
-            setStageDetail("Skaner obserwuje okno — połóż przedmiot.");
+            setStageDetail("Sztuczna inteligencja sama wykryje przedmiot na skanerze!");
           }
         }
         previousFrameRef.current = new Uint8ClampedArray(frameData);
@@ -607,7 +607,7 @@ export default function Scanner() {
       {hasStarted && <StageFlashBanner stage={processStage} flashKey={stageFlashKey} />}
 
       <header className="global-header">
-        <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT AI</h2>
+        <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
       </header>
 
       {!hasStarted ? (
@@ -698,7 +698,7 @@ export default function Scanner() {
                       value={author}
                       onChange={handleAuthorChange}
                       disabled={processStage === "scanning"}
-                      placeholder="np. Odkrywca Luna"
+                      placeholder="np. Odkrywca Jasiu"
                     />
                   </label>
                   <div className="button-row">

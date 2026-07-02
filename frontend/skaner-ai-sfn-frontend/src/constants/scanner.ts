@@ -1,9 +1,9 @@
 import type { ScanStage, ScreenMode } from "../types/scanner";
 
 export const stageMessages: Record<ScanStage, string> = {
-  idle: "Budzę skaner...",
-  waiting: "Połóż swój skarb tutaj! 🔽",
-  object_detected: "Skaner gotowy do akcji! 📸",
+  idle: "Budzę się..",
+  waiting: "Hej, połóż tu coś!",
+  object_detected: "Wykryto obiekt! 📸",
   scanning: "Skanuję mapę cech! 🔎",
   yolo_result: "Szukam kształtów! 🎯",
   gradcam_result: "Gdzie patrzy Sztuczna Inteligencja? 🔥",
@@ -15,16 +15,16 @@ export const stageMessages: Record<ScanStage, string> = {
 
 export const stageCopy: Record<ScreenMode, string> = {
   start:
-    "Hej, odkrywco! 🔭 Zobaczysz tu krok po kroku, jak komputer rozpoznaje przedmioty – jak prawdziwy naukowiec!",
+    "Hej, odkrywco! 🔭 Zobaczysz tu krok po kroku, jak sztuczna inteligencja widzi nasz świat, skanując dosłownie każdy przedmiot!",
   prepare:
-    "Połóż cokolwiek fajnego w świecącym okienku. Skaner sam zrobi zdjęcie, gdy obrazek będzie spokojny – nie musisz klikać!",
+    "Połóż cokolwiek fajnego na skanerze na stoisku. Skaner sam zrobi zdjęcie, gdy wykryje jakiś przedmiot!",
   scanning:
     "Patrz! Małe okienko jeździ po zdjęciu i buduje mapę cech. Tak działa mózg robota-kamerzysty!",
   analysis:
     "Teraz AI pokazuje swoje „myślenie” – najpierw ramki, potem mapa ciepła, neurony i na końcu magiczna opowieść!",
   card:
     "Gotowe! AI Opowiadacz wymyślił opowieść o twoim skarbie. Spójrz na drugi ekran – jesteś w rankingu!",
-  error: "Poproś pomocnika o stanowisku – zaraz wrócimy do skanowania!",
+  error: "WYSTĄPIŁ BŁĄD! Poproś pomocnika stanowiska o pomoc.",
 };
 
 export const missionSteps = [
@@ -49,8 +49,8 @@ export const stageTransitions: Partial<
 export const scienceFacts: Partial<Record<ScanStage, { emoji: string; title: string; body: string }>> = {
   waiting: {
     emoji: "👁️",
-    title: "Oczy robota",
-    body: "Kamera bez przerwy analizuje klatki. Widzi obrazek jako tysiące kolorowych kropek – tak komputer „widzi” świat!",
+    title: "Oczy AI",
+    body: "Kamera bez przerwy analizuje obraz. Jeśli wykryje zmianę, natychmiast powiadamia o tym nasz skaner!",
   },
   object_detected: {
     emoji: "📸",
@@ -97,19 +97,12 @@ export const analysisSubSteps = [
 ] as const;
 
 export const scanStageDurationsMs = {
-  /** Animacja kernela + fetch API równolegle (~13×13 kroków × 60 ms ≈ 10 s) */
   scanning: 12000,
-  /** Siatka aktywacji neuronów - przeniesiona na początek by pokazać wybudzanie mózgu */
   activationGrid: 20000,
-  /** Zielone ramki YOLO — dzieci muszą je zobaczyć */
   yoloResult: 20000,
-  /** Pełnoekranowa heatmapa Grad-CAM */
   gradcamResult: 20000,
-  /** Krótki skip gdy backend nie zwrócił heatmapy */
   gradcamSkip: 1500,
-  /** Gemini „myśli” — krótsze, bo głównie tekst z boku */
   geminiResult: 20000,
-  /** Karta widoczna przed modalem gratulacji */
   cardReveal: 20000,
 } as const;
 
