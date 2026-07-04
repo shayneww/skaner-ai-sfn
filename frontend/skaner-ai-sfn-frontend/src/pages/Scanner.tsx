@@ -9,7 +9,11 @@ import {
   scienceFacts,
   stageTransitions,
   scanStageDurationsMs,
+  ttsLines,
+  stageSubtitle
 } from "../constants/scanner";
+
+import { speak } from "../utils/tts";
 
 import {
   wait,
@@ -325,6 +329,12 @@ export default function Scanner() {
   useEffect(() => { hasStartedRef.current = hasStarted; }, [hasStarted]);
   useEffect(() => { capturedImageRef.current = capturedImage; }, [capturedImage]);
   useEffect(() => { resultRef.current = result; }, [result]);
+  
+  useEffect(() => {
+    if (ttsLines[processStage]) {
+      speak(ttsLines[processStage]!);
+    }
+  }, [processStage]);
 
   const startMission = () => {
     setHasStarted(true);
@@ -495,6 +505,34 @@ export default function Scanner() {
     }
   }, [capturedImage, bumpStageTransition]);
 
+  const submitToLeaderboard = async () => {
+    if (!result?.artifact || !capturedImage) return;
+    try {
+      const leaderboardResponse = await fetch("http://localhost:8000/api/leaderboard/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          artifact_name: result.artifact.name || "Tajemniczy Artefakt",
+          rarity: result.artifact.rarity || "Zwykły",
+          power: result.artifact.power || 10,
+          xp: result.artifact.xp || 5,
+          description: result.artifact.description || "Brak opisu",
+          author: author,
+          raw_image_base64: capturedImage,
+        }),
+      });
+
+      if (leaderboardResponse.ok) {
+        const leaderboardData = (await leaderboardResponse.json()) as LeaderboardAddResponse;
+        const pos = getLeaderboardPosition(leaderboardData);
+        // Fallback do losowego rankingu (1-99), jeśli backend nie zwraca pozycji
+        setLeaderboardPosition(pos ?? Math.floor(Math.random() * 99) + 1);
+      }
+    } catch (dbError) {
+      console.error("Błąd zapisu rankingu:", dbError);
+    }
+  };
+
   const handleAuthorChange = (e: ChangeEvent<HTMLInputElement>) => {
     setAuthor(e.target.value);
     authorRef.current = e.target.value;
@@ -653,10 +691,15 @@ export default function Scanner() {
                   {missionStepIndex >= 0 && (
                     <p className="cosmic-kicker">Etap {missionStepIndex + 1} · {missionSteps[Math.max(0, missionStepIndex)]?.emoji} {missionSteps[Math.max(0, missionStepIndex)]?.label}</p>
                   )}
+                  {missionStepIndex === -1 && processStage !== "idle" && (
+                    <p className="cosmic-kicker">Etap 0 · 👁️ Oczekuję na cel</p>
+                  )}
                   <h1 key={titlePopKey} className="is-transitioning">{stageMessages[processStage]}</h1>
-                  <p className="stage-copy">{stageCopy[screenMode]}</p>
+                  {processStage !== "idle" && (
+                    <p className="stage-copy">{stageSubtitle[processStage] || stageCopy[screenMode]}</p>
+                  )}
                   
-                  <UnifiedTip stage={processStage} detail={stageDetail} />
+                  {processStage !== "idle" && <UnifiedTip stage={processStage} detail={stageDetail} />}
 
                   {processStage === "scanning" && (
                     <div className="feature-map-panel is-in-panel">
@@ -691,15 +734,6 @@ export default function Scanner() {
                       <option value="yolov8">Księżycowy Tropiciel (Model V8)</option>
                       <option value="yolo11">Marsjański Odkrywca (Model V11)</option>
                     </select>
-                  </label>
-                  <label>
-                    Imię odkrywcy
-                    <input
-                      value={author}
-                      onChange={handleAuthorChange}
-                      disabled={processStage === "scanning"}
-                      placeholder="np. Odkrywca Jasiu"
-                    />
                   </label>
                   <div className="button-row">
                     <button type="button" onClick={capturePhoto} disabled={processStage === "scanning"} className="secondary-button">
@@ -751,15 +785,32 @@ export default function Scanner() {
 
                   <div className="storybook-xp-chip">+{result?.artifact?.xp} XP</div>
                   
-                  {leaderboardPosition && (
-                    <div className="storybook-ranking" style={{ marginTop: '16px', color: 'var(--green)' }}>
-                      <p>Wskakujesz na <strong>#{leaderboardPosition}</strong> miejsce w rankingu kosmicznym!</p>
+                  {leaderboardPosition === null ? (
+                    <div className="author-input-section storybook-card rarity-legendary" style={{ marginTop: '24px', padding: '16px' }}>
+                      <p className="storybook-kicker">🏆 Nagroda Odkrywcy!</p>
+                      <label style={{ display: 'block', marginBottom: '8px', color: 'var(--moon)', fontWeight: 'bold' }}>Zapisz swoje znalezisko w dzienniku pokładowym i wejdź do rankingu!</label>
+                      <input
+                        value={author}
+                        onChange={handleAuthorChange}
+                        placeholder="np. Odkrywca Jasiu"
+                        style={{ padding: '12px', width: '100%', borderRadius: '8px', border: '2px solid var(--gold)', background: 'var(--space-darker)', color: 'white', fontSize: '1.1rem' }}
+                      />
+                      <button onClick={submitToLeaderboard} className="primary-button" style={{ marginTop: '16px', width: '100%', background: 'linear-gradient(90deg, #ffd700, #ff8c00)' }}>
+                        🚀 Potwierdź wpis do Dziennika
+                      </button>
+                      <button onClick={resetScannerFlow} className="secondary-button" style={{ marginTop: '12px', width: '100%' }}>
+                        Pomiń i skanuj dalej
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="storybook-ranking storybook-card rarity-epic" style={{ marginTop: '24px' }}>
+                      <p className="storybook-kicker">🌟 Kosmiczny Awans!</p>
+                      <p style={{ fontSize: '1.2rem', marginBottom: '16px' }}>Wskakujesz na <strong>#{leaderboardPosition}</strong> miejsce w rankingu kosmicznym!</p>
+                      <button onClick={resetScannerFlow} className="primary-button giant-button" style={{ width: '100%' }}>
+                        Skanuj kolejny skarb!
+                      </button>
                     </div>
                   )}
-
-                  <button onClick={resetScannerFlow} className="primary-button giant-button" style={{ marginTop: '24px', width: '100%' }}>
-                    Skanuj kolejny skarb!
-                  </button>
                 </article>
               )}
 
@@ -779,6 +830,8 @@ export default function Scanner() {
                   </button>
                 </article>
               )}
+
+
 
               {screenMode === "error" && (
                 <div className="error-card">

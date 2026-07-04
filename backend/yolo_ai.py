@@ -24,7 +24,6 @@ def detect_objects_from_bytes(image_bytes: bytes, model_name: str = "yolov8"):
         for box in result.boxes:
             confidence = float(box.conf[0])
 
-            # ignoruj bardzo słabe wykrycia
             if confidence < 0.45:
                 continue
 
@@ -43,7 +42,6 @@ def detect_objects_from_bytes(image_bytes: bytes, model_name: str = "yolov8"):
                 "y2": int(y2)
             })
 
-    # jeśli nic nie wykryto
     if len(detections) == 0:
         detections.append({
             "model": model_name,

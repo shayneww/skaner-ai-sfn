@@ -1,9 +1,10 @@
 import os
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from pathlib import Path
+import requests
 
 from yolo_ai import detect_objects_from_bytes
 from gemini_ai import generate_artifact_card
@@ -86,3 +87,31 @@ async def get_leaderboard():
     return {
         "recent_artifacts": db["entries"]
     }
+
+@app.get("/api/tts")
+def tts(text: str):
+    azure_key = os.getenv("AZURE_SUBSCRIPTION_KEY")
+    if not azure_key:
+        return Response(status_code=500, content="Brak klucza API.")
+
+    url = "https://swedencentral.tts.speech.microsoft.com/cognitiveservices/v1"
+    headers = {
+        "Ocp-Apim-Subscription-Key": azure_key,
+        "Content-Type": "application/ssml+xml",
+        "X-Microsoft-OutputFormat": "audio-16khz-32kbitrate-mono-mp3"
+    }
+    
+    body = f"""<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xmlns:mstts='http://www.w3.org/2001/mstts' xml:lang='pl-PL'>
+  <voice name='pl-PL-ZofiaNeural'>
+    <prosody rate="+5%" pitch="-2%">
+      {text}
+    </prosody>
+  </voice>
+</speak>"""
+    
+    resp = requests.post(url, headers=headers, data=body.encode("utf-8"))
+    
+    if resp.status_code == 200:
+        return Response(content=resp.content, media_type="audio/mpeg")
+    else:
+        return Response(status_code=resp.status_code, content=resp.text)

@@ -3,19 +3,19 @@ import type { ScanStage, ScreenMode } from "../types/scanner";
 export const stageMessages: Record<ScanStage, string> = {
   idle: "Budzę się..",
   waiting: "Hej, połóż tu coś!",
-  object_detected: "Wykryto obiekt! 📸",
-  scanning: "Skanuję mapę cech! 🔎",
-  yolo_result: "Szukam kształtów! 🎯",
-  gradcam_result: "Gdzie patrzy Sztuczna Inteligencja? 🔥",
+  object_detected: "Wykryto obiekt! 🎯",
+  scanning: "Skanuję mapę cech! 🖼️",
+  yolo_result: "Szukam kształtów! 🔎",
+  gradcam_result: "Gdzie patrzy Sztuczna Inteligencja? 🗺️",
   activation_grid: "Neurony się budzą! 🧠",
-  gemini_result: "Tworzę twoją opowieść... ✨",
+  gemini_result: "Tworzę twoją opowieść... 🪄",
   card_result: "Wow! Nowe znalezisko! 🏆",
-  error: "Ups! Coś poszło nie tak 🤕",
+  error: "Ups! Coś poszło nie tak ⚠️",
 };
 
 export const stageCopy: Record<ScreenMode, string> = {
   start:
-    "Hej, odkrywco! 🔭 Zobaczysz tu krok po kroku, jak sztuczna inteligencja widzi nasz świat, skanując dosłownie każdy przedmiot!",
+    "Hej, odkrywco! 👋 Zobaczysz tu krok po kroku, jak sztuczna inteligencja widzi nasz świat, skanując dosłownie każdy przedmiot!",
   prepare:
     "Połóż cokolwiek fajnego na skanerze na stoisku. Skaner sam zrobi zdjęcie, gdy wykryje jakiś przedmiot!",
   scanning:
@@ -23,8 +23,23 @@ export const stageCopy: Record<ScreenMode, string> = {
   analysis:
     "Teraz AI pokazuje swoje „myślenie” – najpierw ramki, potem mapa ciepła, neurony i na końcu magiczna opowieść!",
   card:
-    "Gotowe! AI Opowiadacz wymyślił opowieść o twoim skarbie. Spójrz na drugi ekran – jesteś w rankingu!",
+    "Gotowe! Opowiadacz wymyślił opowieść o twoim skarbie. Nazwij siebie i wejdź do rankingu!",
   error: "WYSTĄPIŁ BŁĄD! Poproś pomocnika stanowiska o pomoc.",
+};
+
+export const stageSubtitle: Partial<Record<ScanStage, string>> = {
+  object_detected: "Skaner zablokował cel. Trzymaj ręce z dala od obiektywu!",
+};
+
+export const ttsLines: Partial<Record<ScanStage, string>> = {
+  waiting: "Połóż przedmiot.",
+  object_detected: "Wykryto obiekt.",
+  scanning: "Skanowanie.",
+  yolo_result: "Rozpoznano przedmioty.",
+  gradcam_result: "Analiza mapy ciepła.",
+  activation_grid: "Neurony.",
+  gemini_result: "Tworzenie opowieści.",
+  card_result: "Karta gotowa.",
 };
 
 export const missionSteps = [
