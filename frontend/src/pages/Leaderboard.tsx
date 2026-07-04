@@ -74,73 +74,144 @@ export default function Ranking() {
     return "rarity-badge rarity-cosmic";
   };
 
+  const newestArtifactId = artifacts.length > 0 
+    ? [...artifacts].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0].id 
+    : null;
+
   return (
     <main className="leaderboard-shell">
       <div className="stars-layer" aria-hidden="true" />
+      
+      <header className="global-header">
+        <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
+      </header>
 
-      <section className="leaderboard-hero">
-        <p className="cosmic-kicker">Drugi monitor misji</p>
-        <h1>Top Odkrywcy</h1>
-        <p>
-          Ostatnie kosmiczne znaleziska pojawiają się tutaj automatycznie, żeby cała
-          załoga mogła śledzić nowe odkrycia.
-        </p>
-      </section>
-
-      {artifacts.length === 0 ? (
-        <div className="empty-orbit">
-          <span />
-          <h2>Brak kosmicznych znalezisk</h2>
-          <p>Gdy skaner odkryje pierwszy skarb, ranking rozbłyśnie tutaj.</p>
-        </div>
-      ) : (
-        <section className="leaderboard-grid" aria-label="Ostatnie kosmiczne znaleziska">
-          <div className="leaderboard-section-title">
-            <p className="cosmic-kicker">Ranking</p>
-            <h2>Ostatnie kosmiczne znaleziska</h2>
+      <div className="leaderboard-content">
+        <section className="leaderboard-hero">
+          <div>
+            <h1>Top Odkrywcy</h1>
+            <p>
+              To tutaj trafiają najlepsze i najrzadsze okazy ze skanera. 
+              Rywalizuj z innymi i zajmij najwyższe miejsce na podium!
+            </p>
           </div>
 
-          {artifacts.map((item, index) => (
-            <button
-              type="button"
-              key={item.id}
-              onClick={() => setSelectedArtifact(item)}
-              className="leaderboard-card"
-            >
-              <div className="leaderboard-rank">
-                <span>#{index + 1}</span>
-                {index === 0 && <strong>Nowe</strong>}
-              </div>
-
-              <div className="leaderboard-image">
-                {item.image_url ? (
-                  <img
-                    src={item.image_url}
-                    alt={softenArtifactWords(item.artifact_name)}
-                  />
-                ) : (
-                  <span>Brak zdjęcia</span>
-                )}
-              </div>
-
-              <div className="leaderboard-info">
-                <h3>{softenArtifactWords(item.artifact_name)}</h3>
-                <p>
-                  Odkrywca: <strong>{softenArtifactWords(item.author || "Anonim")}</strong>
-                </p>
-                <small>{new Date(item.timestamp).toLocaleString("pl-PL")}</small>
-              </div>
-
-              <div className="leaderboard-score">
-                <span className={getRarityBadge(item.rarity)}>
-                  {softenArtifactWords(item.rarity)}
-                </span>
-                <strong>+{item.xp} XP</strong>
-              </div>
-            </button>
-          ))}
+          <div className="discovery-counter" style={{ textAlign: 'right', background: 'rgba(4, 14, 46, 0.6)', padding: '16px 32px', borderRadius: '16px', border: '1px solid rgba(139, 244, 255, 0.2)' }}>
+            <p className="cosmic-kicker" style={{ margin: 0, fontSize: '0.9rem', color: 'var(--muted)' }}>Baza Danych</p>
+            <h2 style={{ margin: '8px 0 0', fontSize: '2.5rem', color: 'var(--gold)' }}>{artifacts.length}</h2>
+            <small style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>Znalezisk online</small>
+          </div>
         </section>
-      )}
+
+        {artifacts.length === 0 ? (
+          <div className="empty-orbit">
+            <span />
+            <h2>Brak kosmicznych znalezisk</h2>
+            <p>Gdy skaner odkryje pierwszy skarb, ranking rozbłyśnie tutaj.</p>
+          </div>
+        ) : (
+          <section className="leaderboard-grid" aria-label="Ranking Odkrywców">
+            <div className="leaderboard-podium">
+              {[...artifacts]
+                .sort((a, b) => b.xp - a.xp)
+                .slice(0, 3)
+                .map((item, index) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    onClick={() => setSelectedArtifact(item)}
+                    className={`leaderboard-card rank-${index + 1}`}
+                  >
+                    <div className="leaderboard-rank">
+                      <span>
+                        {index === 0 && "👑 "}
+                        {index === 1 && "🥈 "}
+                        {index === 2 && "🥉 "}
+                        #{index + 1}
+                      </span>
+                      {item.id === newestArtifactId && <strong>Nowe</strong>}
+                    </div>
+
+                    <div className="leaderboard-image">
+                      {item.image_url ? (
+                        <img
+                          src={item.image_url}
+                          alt={softenArtifactWords(item.artifact_name)}
+                        />
+                      ) : (
+                        <span>Brak zdjęcia</span>
+                      )}
+                    </div>
+
+                    <div className="leaderboard-info">
+                      <h3>{softenArtifactWords(item.artifact_name)}</h3>
+                      <p>
+                        Odkrywca: <strong>{softenArtifactWords(item.author || "Anonim")}</strong>
+                      </p>
+                      <small>{new Date(item.timestamp).toLocaleString("pl-PL")}</small>
+                    </div>
+
+                    <div className="leaderboard-score">
+                      <span className={getRarityBadge(item.rarity)}>
+                        {softenArtifactWords(item.rarity)}
+                      </span>
+                      <strong>+{item.xp} XP</strong>
+                    </div>
+                  </button>
+                ))}
+            </div>
+
+            {artifacts.length > 3 && (
+              <div style={{ marginTop: '32px' }}>
+                <div className="leaderboard-gallery">
+                  {[...artifacts]
+                    .sort((a, b) => b.xp - a.xp)
+                    .slice(3)
+                    .map((item, index) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        onClick={() => setSelectedArtifact(item)}
+                        className={`leaderboard-card rank-${index + 4}`}
+                      >
+                        <div className="leaderboard-rank">
+                          <span>#{index + 4}</span>
+                          {item.id === newestArtifactId && <strong>Nowe</strong>}
+                        </div>
+
+                        <div className="leaderboard-image">
+                          {item.image_url ? (
+                            <img
+                              src={item.image_url}
+                              alt={softenArtifactWords(item.artifact_name)}
+                            />
+                          ) : (
+                            <span>Brak zdjęcia</span>
+                          )}
+                        </div>
+
+                        <div className="leaderboard-info">
+                          <h3>{softenArtifactWords(item.artifact_name)}</h3>
+                          <p>
+                            Odkrywca: <strong>{softenArtifactWords(item.author || "Anonim")}</strong>
+                          </p>
+                          <small>{new Date(item.timestamp).toLocaleString("pl-PL")}</small>
+                        </div>
+
+                        <div className="leaderboard-score">
+                          <span className={getRarityBadge(item.rarity)}>
+                            {softenArtifactWords(item.rarity)}
+                          </span>
+                          <strong>+{item.xp} XP</strong>
+                        </div>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
 
       {selectedArtifact && (
         <div

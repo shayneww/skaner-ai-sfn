@@ -79,7 +79,16 @@ async def detect(
 @app.post("/api/leaderboard/add")
 async def add_to_leaderboard(entry: LeaderboardEntry):
     new_entry = add_entry(entry)
-    return {"status": "Zapisano pomyślnie", "entry_id": new_entry["id"]}
+    
+    db = load_db()
+    entries = db.get("entries", [])
+    
+    # Sortowanie po zdobytych xp (malejąco)
+    sorted_entries = sorted(entries, key=lambda x: x.get("xp", 0), reverse=True)
+    
+    rank = next((i + 1 for i, item in enumerate(sorted_entries) if item["id"] == new_entry["id"]), len(sorted_entries))
+    
+    return {"status": "Zapisano pomyślnie", "entry_id": new_entry["id"], "position": rank}
 
 @app.get("/api/leaderboard")
 async def get_leaderboard():

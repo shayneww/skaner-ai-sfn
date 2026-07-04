@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import confetti from "canvas-confetti";
 
 import type { ScanStage, ScanResult, LeaderboardAddResponse } from "../types/scanner";
 
@@ -471,6 +472,14 @@ export default function Scanner() {
         setProcessStage("card_result");
         bumpStageTransition("card_result");
         setStageDetail(stageMessages.card_result);
+        
+        // Wystrzał konfetti na sukces!
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#ffd700', '#ff8c00', '#ff0080', '#00ff00', '#00ffff']
+        });
         await wait(scanStageDurationsMs.cardReveal);
 
         try {
@@ -524,9 +533,7 @@ export default function Scanner() {
 
       if (leaderboardResponse.ok) {
         const leaderboardData = (await leaderboardResponse.json()) as LeaderboardAddResponse;
-        const pos = getLeaderboardPosition(leaderboardData);
-        // Fallback do losowego rankingu (1-99), jeśli backend nie zwraca pozycji
-        setLeaderboardPosition(pos ?? Math.floor(Math.random() * 99) + 1);
+        setLeaderboardPosition(getLeaderboardPosition(leaderboardData));
       }
     } catch (dbError) {
       console.error("Błąd zapisu rankingu:", dbError);
@@ -793,7 +800,7 @@ export default function Scanner() {
                         value={author}
                         onChange={handleAuthorChange}
                         placeholder="np. Odkrywca Jasiu"
-                        style={{ padding: '12px', width: '100%', borderRadius: '8px', border: '2px solid var(--gold)', background: 'var(--space-darker)', color: 'white', fontSize: '1.1rem' }}
+                        style={{ padding: '12px', width: '100%', borderRadius: '8px', border: '2px solid var(--gold)', background: 'var(--space-darker)', color: 'white', fontSize: '1.1rem', outline: 'none', boxShadow: '0 0 15px rgba(255, 215, 0, 0.2)' }}
                       />
                       <button onClick={submitToLeaderboard} className="primary-button" style={{ marginTop: '16px', width: '100%', background: 'linear-gradient(90deg, #ffd700, #ff8c00)' }}>
                         🚀 Potwierdź wpis do Dziennika
