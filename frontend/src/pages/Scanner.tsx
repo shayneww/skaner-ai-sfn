@@ -25,9 +25,14 @@ import {
   getCardRarityClass,
 } from "../utils/scanner";
 
-function UnifiedTip({ stage, detail }: { stage: ScanStage; detail: string }) {
+function UnifiedTip({ stage, detail, hasCapturedImage }: { stage: ScanStage; detail: string; hasCapturedImage: boolean }) {
   const fact = scienceFacts[stage];
   
+  let bodyText = fact?.body;
+  if (stage === "object_detected" && !hasCapturedImage) {
+    bodyText = "Skaner zaraz automatycznie wykona zdjęcie i rozpocznie analizę. Poczekaj na analizę...";
+  }
+
   return (
     <aside className="unified-tip" aria-label="Wskazówka systemu">
       <div className="unified-tip-header">
@@ -39,7 +44,7 @@ function UnifiedTip({ stage, detail }: { stage: ScanStage; detail: string }) {
         {fact && (
           <div className="unified-tip-fact">
             <span className="unified-tip-fact-emoji" aria-hidden="true">{fact.emoji}</span>
-            <p><strong>{fact.title}:</strong> {fact.body}</p>
+            <p><strong>{fact.title}:</strong> {bodyText}</p>
           </div>
         )}
       </div>
@@ -272,7 +277,7 @@ export default function Scanner() {
         setServerStatus(jsonRes.status);
         setServerOk(true);
       } catch {
-        setServerStatus("Brak połączenia");
+        setServerStatus("Brak połączenia z serwerem");
         setServerOk(false);
       }
     };
@@ -406,7 +411,7 @@ export default function Scanner() {
     isPausedRef.current = true;
     setResult(null);
     setProcessStage("object_detected");
-    setStageDetail("Zdjęcie gotowe! Możesz też kliknąć „Skanuj AI”.");
+    setStageDetail("Obiekt został przechwycony przez nasz skaner!");
     return imageData;
   }, []);
 
@@ -608,15 +613,14 @@ export default function Scanner() {
             hasMovedRef.current = true;
             countdownStartRef.current = null;
             setProcessStage("object_detected");
-            setStageDetail("Trzymaj nieruchomo — robię zdjęcie! 📸");
           } else if (hasMovedRef.current) {
             if (countdownStartRef.current === null) countdownStartRef.current = Date.now();
             const elapsed = Date.now() - countdownStartRef.current;
-            const remaining = Math.ceil((4000 - elapsed) / 1000);
+            const remaining = Math.ceil((5000 - elapsed) / 1000);
 
             if (remaining > 0) {
               setProcessStage("object_detected");
-              setStageDetail(`Trzymaj nieruchomo — zdjęcie za ${remaining}s ⏳`);
+              setStageDetail(`Nie dotykaj znaleziska — zdjęcie za ${remaining}s ⏳`);
             } else {
               const newImageData = capturePhotoRef.current();
               if (newImageData) {
@@ -632,7 +636,7 @@ export default function Scanner() {
             }
           } else if (!capturedImageRef.current && !resultRef.current) {
             setProcessStage("waiting");
-            setStageDetail("Sztuczna inteligencja sama wykryje przedmiot na skanerze!");
+            setStageDetail("Sztuczna inteligencja sama wykryje przedmiot położony na skanerze!");
           }
         }
         previousFrameRef.current = new Uint8ClampedArray(frameData);
@@ -699,14 +703,14 @@ export default function Scanner() {
                     <p className="cosmic-kicker">Etap {missionStepIndex + 1} · {missionSteps[Math.max(0, missionStepIndex)]?.emoji} {missionSteps[Math.max(0, missionStepIndex)]?.label}</p>
                   )}
                   {missionStepIndex === -1 && processStage !== "idle" && (
-                    <p className="cosmic-kicker">Etap 0 · 👁️ Oczekuję na cel</p>
+                    <p className="cosmic-kicker">Etap 0 · 👁️ Oczekuję na przedmiot</p>
                   )}
                   <h1 key={titlePopKey} className="is-transitioning">{stageMessages[processStage]}</h1>
                   {processStage !== "idle" && (
                     <p className="stage-copy">{stageSubtitle[processStage] || stageCopy[screenMode]}</p>
                   )}
                   
-                  {processStage !== "idle" && <UnifiedTip stage={processStage} detail={stageDetail} />}
+                  {processStage !== "idle" && <UnifiedTip stage={processStage} detail={stageDetail} hasCapturedImage={!!capturedImage} />}
 
                   {processStage === "scanning" && (
                     <div className="feature-map-panel is-in-panel">
@@ -732,23 +736,26 @@ export default function Scanner() {
               {screenMode === "prepare" && (
                 <div className="scanner-controls">
                   <label>
-                    Model Detektora
+                    Model Skanera
                     <select
                       value={selectedModel}
                       onChange={(e) => setSelectedModel(e.target.value)}
                       disabled={processStage === "scanning"}
                     >
-                      <option value="yolov8">Księżycowy Tropiciel (Model V8)</option>
-                      <option value="yolo11">Marsjański Odkrywca (Model V11)</option>
+                      <option value="yolov8">Księżycowy Tropiciel (Model YOLO V8)</option>
+                      <option value="yolo11">Marsjański Odkrywca (Model YOLO V11)</option>
                     </select>
                   </label>
-                  <div className="button-row">
-                    <button type="button" onClick={capturePhoto} disabled={processStage === "scanning"} className="secondary-button">
-                      Zrób zdjęcie
-                    </button>
-                    <button type="button" onClick={() => void handleScan()} disabled={processStage === "scanning"} className="primary-button">
-                      Skanuj AI
-                    </button>
+                  <div className="inline-flex flex-col gap-4">
+                    <label>Akcja ręczna</label>
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={capturePhoto} disabled={processStage === "scanning"} className="secondary-button">
+                        Zrób zdjęcie
+                      </button>
+                      <button type="button" onClick={() => void handleScan()} disabled={processStage === "scanning"} className="primary-button">
+                        Uruchom Skaner AI
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

@@ -28,7 +28,7 @@ export const stageCopy: Record<ScreenMode, string> = {
 };
 
 export const stageSubtitle: Partial<Record<ScanStage, string>> = {
-  object_detected: "Skaner zablokował cel. Trzymaj ręce z dala od obiektywu!",
+  object_detected: "Algorytm skanera wykrył ruch na stoisku! Ciekawe, co tym razem znaleźliście..",
 };
 
 export const ttsLines: Partial<Record<ScanStage, string>> = {
@@ -65,12 +65,12 @@ export const scienceFacts: Partial<Record<ScanStage, { emoji: string; title: str
   waiting: {
     emoji: "👁️",
     title: "Oczy AI",
-    body: "Kamera bez przerwy analizuje obraz. Jeśli wykryje zmianę, natychmiast powiadamia o tym nasz skaner!",
+    body: "Algorytmy bez przerwy analizują obraz. Jeśli wykryją nowe znalezisko, natychmiast powiadamiają o tym skaner!",
   },
   object_detected: {
     emoji: "📸",
-    title: "Obraz zablokowany",
-    body: "Przedmiot na stanowisku widoczny znakomicie – skaner złapał ostrość i jest gotowy do wielkiej analizy!",
+    title: "Obiekt przechwycony",
+    body: "Aby poddać znaleziony przedmiot analizie, wybierz model skanera oraz kliknij przycisk \"Uruchom Skaner AI\"",
   },
   scanning: {
     emoji: "🔎",

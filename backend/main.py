@@ -40,7 +40,7 @@ async def root():
 
 @app.get("/api/status")
 async def get_server_status():
-    return {"status": "React widzi serwer"}
+    return {"status": "Połączono z serwerem"}
 
 @app.post("/api/detect")
 async def detect(
@@ -83,7 +83,6 @@ async def add_to_leaderboard(entry: LeaderboardEntry):
     db = load_db()
     entries = db.get("entries", [])
     
-    # Sortowanie po zdobytych xp (malejąco)
     sorted_entries = sorted(entries, key=lambda x: x.get("xp", 0), reverse=True)
     
     rank = next((i + 1 for i, item in enumerate(sorted_entries) if item["id"] == new_entry["id"]), len(sorted_entries))
