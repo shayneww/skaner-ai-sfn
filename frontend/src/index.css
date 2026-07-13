@@ -200,7 +200,15 @@ h3,
   border-bottom: 1px solid var(--line);
   z-index: 50;
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 16px;
+}
+
+.header-logo {
+  height: 48px;
+  width: auto;
+  filter: drop-shadow(0 0 8px rgba(169, 200, 247, 0.3));
 }
 
 .global-header h2 {
@@ -505,35 +513,75 @@ h3,
   background: rgba(2, 8, 28, 0.9);
 }
 
-.activation-overlay > p {
-  margin: 0;
+.scientific-mode .scientific-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.scientific-mode .kicker {
+  margin: 0 0 4px;
   color: var(--moon);
   font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
   text-transform: uppercase;
 }
 
-.simple-brain-network {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
+.scientific-mode .sub {
+  margin: 0;
+  color: var(--pink);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.neural-svg {
   width: 100%;
+  max-width: 600px;
+  height: auto;
+  filter: drop-shadow(0 0 16px rgba(118, 255, 200, 0.2));
 }
-.brain-node {
-  font-size: 3.5rem;
-  background: rgba(118, 255, 200, 0.15);
-  border-radius: 50%;
-  width: 90px;
-  height: 90px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 20px rgba(118, 255, 200, 0.3);
-  animation: pulseNode 2s infinite alternate;
+
+.nn-line {
+  stroke: rgba(118, 255, 200, 0.85);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 200;
+  stroke-dashoffset: 200;
+  animation: shootBeam 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  filter: drop-shadow(0 0 8px rgba(118, 255, 200, 0.5));
 }
+
+.nn-node {
+  fill: rgba(8, 18, 55, 1);
+  stroke-width: 3;
+}
+
+.nn-node.input-node { stroke: var(--moon); }
+.nn-node.hidden-node { stroke: var(--green); }
+.nn-node.output-node { stroke: var(--pink); fill: rgba(255, 0, 128, 0.2); }
+
+.matrix-rain {
+  margin-top: 24px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: rgba(118, 255, 200, 0.6);
+  line-height: 1.6;
+}
+
+.matrix-rain p {
+  margin: 0;
+}
+
+@keyframes shootBeam {
+  0% { stroke-dashoffset: 200; opacity: 0; }
+  15% { opacity: 1; }
+  45% { stroke-dashoffset: -200; opacity: 0; }
+  100% { stroke-dashoffset: -200; opacity: 0; }
+}
+
 .brain-path {
   height: 8px;
   width: 60px;
@@ -1262,8 +1310,10 @@ h3,
 .storybook-card {
   position: relative;
   margin: 0 auto;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   width: 100%;
+  max-height: 85vh;
   max-width: 560px;
   border-radius: 24px;
   padding: 36px 40px;
@@ -1272,6 +1322,21 @@ h3,
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
   text-align: center;
   transition: all 0.5s ease;
+}
+
+.storybook-card::-webkit-scrollbar {
+  width: 6px;
+}
+.storybook-card::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+.storybook-card::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+.storybook-card::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .storybook-card.rarity-legendary {

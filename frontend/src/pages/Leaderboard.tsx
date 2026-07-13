@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import usLogo from '../assets/uniwersytet-slaski_logo_na_osi_biale.svg';
 
 type LeaderboardItem = {
   id: number | string;
@@ -83,6 +84,7 @@ export default function Ranking() {
       <div className="stars-layer" aria-hidden="true" />
       
       <header className="global-header">
+        <img src={usLogo} alt="Logo Uniwersytetu Śląskiego" className="header-logo" />
         <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
       </header>
 

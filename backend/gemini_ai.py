@@ -53,7 +53,8 @@ def generate_artifact_card(label: str):
         return json.loads(text)
 
     except Exception as e:
-        print(f"Błąd API: {e}")
+        print(f"Błąd API Gemini: {e}")
+        raise e
 
 if __name__ == "__main__":
     result = generate_artifact_card("bottle")

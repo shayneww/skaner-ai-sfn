@@ -58,6 +58,8 @@ async def detect(
         first_label = detections[0]["label"]
         try:
             artifact = generate_artifact_card(first_label)
+            if not artifact or "error" in artifact or "name" not in artifact:
+                raise ValueError("Otrzymano niepełną lub błędną odpowiedź od LLM")
         except Exception:
             artifact = {
                 "name": f"Tajemniczy artefakt kategorii {first_label}",

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import confetti from "canvas-confetti";
+import usLogo from '../assets/uniwersytet-slaski_logo_na_osi_biale.svg';
 
 import type { ScanStage, ScanResult, LeaderboardAddResponse } from "../types/scanner";
 
@@ -67,14 +68,52 @@ function StageFlashBanner({ stage, flashKey }: { stage: ScanStage; flashKey: num
 
 function ActivationGridOverlay() {
   return (
-    <div className="activation-overlay">
-      <p>Sztuczny Mózg analizuje obraz!</p>
-      <div className="simple-brain-network">
-        <div className="brain-node">👁️</div>
-        <div className="brain-path"></div>
-        <div className="brain-node">🧠</div>
-        <div className="brain-path"></div>
-        <div className="brain-node">💡</div>
+    <div className="activation-overlay scientific-mode">
+      <div className="scientific-header">
+        <p className="kicker">Głęboka Sieć Neuronowa</p>
+        <p className="sub">Przetwarzanie tensorów: [1, 3, 224, 224] → 🚀</p>
+      </div>
+      
+      <svg className="neural-svg" viewBox="0 0 500 240" preserveAspectRatio="xMidYMid meet">
+        {/* Połączenia warstw */}
+        <g className="nn-lines">
+          {/* L1 -> L2 */}
+          {[...Array(5)].map((_, i) => 
+            [...Array(8)].map((_, j) => (
+              <line key={`l1-${i}-${j}`} x1="80" y1={40 + i * 40} x2="180" y2={30 + j * 26} className="nn-line" style={{ animationDelay: `${Math.random() * 2}s` }} />
+            ))
+          )}
+          {/* L2 -> L3 */}
+          {[...Array(8)].map((_, i) => 
+            [...Array(6)].map((_, j) => (
+              <line key={`l2-${i}-${j}`} x1="180" y1={30 + i * 26} x2="320" y2={45 + j * 30} className="nn-line" style={{ animationDelay: `${1 + Math.random() * 2}s` }} />
+            ))
+          )}
+          {/* L3 -> L4 */}
+          {[...Array(6)].map((_, i) => 
+            [...Array(3)].map((_, j) => (
+              <line key={`l3-${i}-${j}`} x1="320" y1={45 + i * 30} x2="420" y2={60 + j * 60} className="nn-line" style={{ animationDelay: `${2 + Math.random() * 2}s` }} />
+            ))
+          )}
+        </g>
+        
+        {/* Węzły */}
+        <g className="nn-nodes">
+          {/* Wejście (5) */}
+          {[...Array(5)].map((_, i) => <circle key={`n1-${i}`} cx="80" cy={40 + i * 40} r="6" className="nn-node input-node" style={{ animationDelay: `${Math.random()}s` }} />)}
+          {/* Ukryta 1 (8) */}
+          {[...Array(8)].map((_, i) => <circle key={`n2-${i}`} cx="180" cy={30 + i * 26} r="5" className="nn-node hidden-node" style={{ animationDelay: `${Math.random() + 0.5}s` }} />)}
+          {/* Ukryta 2 (6) */}
+          {[...Array(6)].map((_, i) => <circle key={`n3-${i}`} cx="320" cy={45 + i * 30} r="5" className="nn-node hidden-node" style={{ animationDelay: `${Math.random() + 1}s` }} />)}
+          {/* Wyjście (3) */}
+          {[...Array(3)].map((_, i) => <circle key={`n4-${i}`} cx="420" cy={60 + i * 60} r="8" className="nn-node output-node" style={{ animationDelay: `${Math.random() + 1.5}s` }} />)}
+        </g>
+      </svg>
+      
+      <div className="matrix-rain">
+        {/* Pseudo-dane numeryczne żeby dodać powagi */}
+        <p>Wagi: W¹=[8x5], W²=[6x8], W³=[3x6]</p>
+        <p>Aktywacja: ReLU(x) = max(0, x) | Softmax</p>
       </div>
     </div>
   );
@@ -219,7 +258,7 @@ export default function Scanner() {
   const hasStartedRef = useRef(false);
   const capturedImageRef = useRef<string | null>(null);
   const resultRef = useRef<ScanResult | null>(null);
-  const capturePhotoRef = useRef<() => string | null>(() => null);
+  const capturePhotoRef = useRef<(isAuto?: boolean) => string | null>(() => null);
   const handleScanRef = useRef<(imageDataRaw?: string) => Promise<void> | void>(() => undefined);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -395,7 +434,8 @@ export default function Scanner() {
     });
   }, [reattachCamera]);
 
-  const capturePhoto = useCallback((): string | null => {
+  const capturePhoto = useCallback((isAuto: boolean | any = false): string | null => {
+    const auto = isAuto === true;
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return null;
@@ -411,7 +451,11 @@ export default function Scanner() {
     isPausedRef.current = true;
     setResult(null);
     setProcessStage("object_detected");
-    setStageDetail("Obiekt został przechwycony przez nasz skaner!");
+    if (auto) {
+      setStageDetail("Poczekaj na analizę... Sztuczna Inteligencja właśnie bada Twój artefakt!");
+    } else {
+      setStageDetail("Aby poddać znaleziony przedmiot analizie, wybierz model skanera oraz kliknij przycisk Skanuj.");
+    }
     return imageData;
   }, []);
 
@@ -478,7 +522,6 @@ export default function Scanner() {
         bumpStageTransition("card_result");
         setStageDetail(stageMessages.card_result);
         
-        // Wystrzał konfetti na sukces!
         confetti({
           particleCount: 150,
           spread: 70,
@@ -622,7 +665,7 @@ export default function Scanner() {
               setProcessStage("object_detected");
               setStageDetail(`Nie dotykaj znaleziska — zdjęcie za ${remaining}s ⏳`);
             } else {
-              const newImageData = capturePhotoRef.current();
+              const newImageData = capturePhotoRef.current(true);
               if (newImageData) {
                 isPausedRef.current = true;
                 void handleScanRef.current(newImageData);
@@ -632,7 +675,7 @@ export default function Scanner() {
               setTimeout(() => {
                 isPausedRef.current = false;
                 previousFrameRef.current = null;
-              }, 20000);
+              }, 120000);
             }
           } else if (!capturedImageRef.current && !resultRef.current) {
             setProcessStage("waiting");
@@ -656,6 +699,7 @@ export default function Scanner() {
       {hasStarted && <StageFlashBanner stage={processStage} flashKey={stageFlashKey} />}
 
       <header className="global-header">
+        <img src={usLogo} alt="Logo Uniwersytetu Śląskiego" className="header-logo" />
         <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
       </header>
 
