@@ -31,7 +31,7 @@ function UnifiedTip({ stage, detail, hasCapturedImage }: { stage: ScanStage; det
   
   let bodyText = fact?.body;
   if (stage === "object_detected" && !hasCapturedImage) {
-    bodyText = "Skaner zaraz automatycznie wykona zdjęcie i rozpocznie analizę. Poczekaj na analizę...";
+    bodyText = "Skaner zaraz automatycznie wykona zdjęcie i rozpocznie analizę.";
   }
 
   return (
@@ -71,25 +71,21 @@ function ActivationGridOverlay() {
     <div className="activation-overlay scientific-mode">
       <div className="scientific-header">
         <p className="kicker">Głęboka Sieć Neuronowa</p>
-        <p className="sub">Przetwarzanie tensorów: [1, 3, 224, 224] → 🚀</p>
+        <p className="sub">Przetwarzanie macierzy: [1, 3, 224, 224] → 🚀</p>
       </div>
       
       <svg className="neural-svg" viewBox="0 0 500 240" preserveAspectRatio="xMidYMid meet">
-        {/* Połączenia warstw */}
         <g className="nn-lines">
-          {/* L1 -> L2 */}
           {[...Array(5)].map((_, i) => 
             [...Array(8)].map((_, j) => (
               <line key={`l1-${i}-${j}`} x1="80" y1={40 + i * 40} x2="180" y2={30 + j * 26} className="nn-line" style={{ animationDelay: `${Math.random() * 2}s` }} />
             ))
           )}
-          {/* L2 -> L3 */}
           {[...Array(8)].map((_, i) => 
             [...Array(6)].map((_, j) => (
               <line key={`l2-${i}-${j}`} x1="180" y1={30 + i * 26} x2="320" y2={45 + j * 30} className="nn-line" style={{ animationDelay: `${1 + Math.random() * 2}s` }} />
             ))
           )}
-          {/* L3 -> L4 */}
           {[...Array(6)].map((_, i) => 
             [...Array(3)].map((_, j) => (
               <line key={`l3-${i}-${j}`} x1="320" y1={45 + i * 30} x2="420" y2={60 + j * 60} className="nn-line" style={{ animationDelay: `${2 + Math.random() * 2}s` }} />
@@ -97,21 +93,15 @@ function ActivationGridOverlay() {
           )}
         </g>
         
-        {/* Węzły */}
         <g className="nn-nodes">
-          {/* Wejście (5) */}
           {[...Array(5)].map((_, i) => <circle key={`n1-${i}`} cx="80" cy={40 + i * 40} r="6" className="nn-node input-node" style={{ animationDelay: `${Math.random()}s` }} />)}
-          {/* Ukryta 1 (8) */}
           {[...Array(8)].map((_, i) => <circle key={`n2-${i}`} cx="180" cy={30 + i * 26} r="5" className="nn-node hidden-node" style={{ animationDelay: `${Math.random() + 0.5}s` }} />)}
-          {/* Ukryta 2 (6) */}
           {[...Array(6)].map((_, i) => <circle key={`n3-${i}`} cx="320" cy={45 + i * 30} r="5" className="nn-node hidden-node" style={{ animationDelay: `${Math.random() + 1}s` }} />)}
-          {/* Wyjście (3) */}
           {[...Array(3)].map((_, i) => <circle key={`n4-${i}`} cx="420" cy={60 + i * 60} r="8" className="nn-node output-node" style={{ animationDelay: `${Math.random() + 1.5}s` }} />)}
         </g>
       </svg>
       
       <div className="matrix-rain">
-        {/* Pseudo-dane numeryczne żeby dodać powagi */}
         <p>Wagi: W¹=[8x5], W²=[6x8], W³=[3x6]</p>
         <p>Aktywacja: ReLU(x) = max(0, x) | Softmax</p>
       </div>
@@ -335,7 +325,6 @@ export default function Scanner() {
       try {
         await video.play();
       } catch {
-        /* autoplay policy — ok on kiosk */
       }
     };
 
@@ -471,7 +460,7 @@ export default function Scanner() {
     setIsStageActive(false);
     setProcessStage("scanning");
     bumpStageTransition("scanning");
-    setStageDetail("Patrz - okienko skanuje zdjęcie i rośnie mapa cech!");
+    setStageDetail("Jak Sztuczna Inteligencja rozpoznaje przedmiot?");
 
     const transition = async (stage: ScanStage, detail: string, durationMs: number) => {
       setIsStageActive(false);

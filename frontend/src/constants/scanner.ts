@@ -4,10 +4,10 @@ export const stageMessages: Record<ScanStage, string> = {
   idle: "Budzę się..",
   waiting: "Hej, połóż tu coś!",
   object_detected: "Wykryto obiekt! 🎯",
-  scanning: "Skanuję mapę cech! 🖼️",
+  scanning: "Skanowanie znaleziska! 🖼️",
   yolo_result: "Szukam kształtów! 🔎",
   gradcam_result: "Gdzie patrzy Sztuczna Inteligencja? 🗺️",
-  activation_grid: "Neurony się budzą! 🧠",
+  activation_grid: "Aktywacja mózgu AI! 🧠",
   gemini_result: "Tworzę twoją opowieść... 🪄",
   card_result: "Wow! Nowe znalezisko! 🏆",
   error: "Ups! Coś poszło nie tak ⚠️",
@@ -19,7 +19,7 @@ export const stageCopy: Record<ScreenMode, string> = {
   prepare:
     "Połóż cokolwiek fajnego na skanerze na stoisku. Skaner sam zrobi zdjęcie, gdy wykryje jakiś przedmiot!",
   scanning:
-    "Patrz! Małe okienko jeździ po zdjęciu i buduje mapę cech. Tak działa mózg robota-kamerzysty!",
+    "Patrz! Skaner zaczyna tworzyć mapę cech! 🗺️",
   analysis:
     "Teraz AI pokazuje swoje „myślenie” – najpierw ramki, potem mapa ciepła, neurony i na końcu magiczna opowieść!",
   card:
@@ -43,8 +43,8 @@ export const ttsLines: Partial<Record<ScanStage, string>> = {
 };
 
 export const missionSteps = [
-  { label: "Skan", hint: "Mapa cech", emoji: "🔎" },
-  { label: "Neurony", hint: "Aktywacja", emoji: "🧠" },
+  { label: "Skanowanie znaleziska", hint: "Utworzenie mapy cech", emoji: "🔎" },
+  { label: "Aktywacja neuronów", hint: "Przetworzenie informacji przez AI", emoji: "🧠" },
   { label: "Kształty", hint: "Detektor", emoji: "🎯" },
   { label: "Heatmapa", hint: "Punkty ciepła", emoji: "🔥" },
   { label: "Opowieść", hint: "AI Twórca", emoji: "✨" },
@@ -53,10 +53,10 @@ export const missionSteps = [
 export const stageTransitions: Partial<
   Record<ScanStage, { emoji: string; label: string; kidLine: string }>
 > = {
-  scanning: { emoji: "🔎", label: "Skanowanie Obrazu", kidLine: "Okienko skanuje piksele!" },
+  scanning: { emoji: "🔎", label: "Skanowanie Znaleziska", kidLine: "Skaner rozpoczyna analizę!" },
   yolo_result: { emoji: "🎯", label: "Detekcja Kształtów", kidLine: "Znalazłam kształty!" },
   gradcam_result: { emoji: "🔥", label: "Mapa ciepła", kidLine: "Tu AI patrzyło najmocniej!" },
-  activation_grid: { emoji: "🧠", label: "Aktywacja neuronów", kidLine: "Mózg maszyny świeci!" },
+  activation_grid: { emoji: "🧠", label: "Aktywacja neuronów", kidLine: "Skaner zaczyna przetwarzać informacje!" },
   gemini_result: { emoji: "✨", label: "AI pisze historię", kidLine: "Tworzę opowieść…" },
   card_result: { emoji: "🏆", label: "Karta gotowa!", kidLine: "Super robota!" },
 };
@@ -74,8 +74,8 @@ export const scienceFacts: Partial<Record<ScanStage, { emoji: string; title: str
   },
   scanning: {
     emoji: "🔎",
-    title: "Skanowanie detali",
-    body: "Małe okienko przesuwa się po zdjęciu jak lupa. Poniżej rośnie mapa cech – cyfrowe wzorce, które zauważył robot.",
+    title: "Mapa cech",
+    body: "Małe okienko przesuwa się po każdym pikselu obrazka, pokolei zapisując napotkane informacje oraz zamieniając je na liczby.",
   },
   activation_grid: {
     emoji: "🧠",
