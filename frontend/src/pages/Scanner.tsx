@@ -283,21 +283,6 @@ export default function Scanner() {
     setTitlePopKey((k) => k + 1);
   }, []);
 
-  const nextRevealMessage =
-    processStage === "activation_grid"
-      ? "Szukam kształtów…"
-      : processStage === "yolo_result"
-        ? result?.explanation_image
-          ? "Nakładam mapę ciepła Grad-CAM…"
-          : "Przekazuję dane do Gemini…"
-        : processStage === "gradcam_result"
-          ? "Przekazuję dane do Gemini…"
-        : processStage === "gemini_result" && result?.artifact && !result.artifact.error
-            ? "Piszę Kartę Odkrywcy…"
-            : "";
-
-
-
   useEffect(() => {
     const fetchServerStatus = async () => {
       try {
@@ -789,6 +774,9 @@ export default function Scanner() {
                         Uruchom Skaner AI
                       </button>
                     </div>
+                    <div className="analysis-logo-container">
+                      <img src={usLogo} alt="Uniwersytet Śląski" className="analysis-us-logo" />
+                    </div>
                   </div>
                 </div>
               )}
@@ -808,12 +796,9 @@ export default function Scanner() {
                     </div>
                   )}
 
-                  {nextRevealMessage && (
-                    <div className="stage-loader">
-                      <span className="stage-loader-dot" />
-                      <span>{nextRevealMessage}</span>
-                    </div>
-                  )}
+                  <div className="analysis-logo-container">
+                    <img src={usLogo} alt="Uniwersytet Śląski" className="analysis-us-logo" />
+                  </div>
                 </div>
               )}
 

@@ -46,7 +46,7 @@ export const softenArtifactWords = (value?: string | number | null) =>
 
 export const translateDetectionLabel = (label: string) => {
   const dict: Record<string, string> = {
-    person: "osoba",
+    person: "człowiek",
     bicycle: "rower",
     car: "auto",
     motorcycle: "motocykl",
@@ -123,7 +123,7 @@ export const translateDetectionLabel = (label: string) => {
     clock: "zegar",
     vase: "wazon",
     scissors: "nożyczki",
-    "teddy bear": "pluszak",
+    "teddy bear": "pluszowy miś",
     "hair drier": "suszarka",
     toothbrush: "szczoteczka",
   };

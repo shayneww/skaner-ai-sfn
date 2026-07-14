@@ -1913,3 +1913,27 @@ h3,
     transition-duration: 1ms !important;
   }
 }
+
+.analysis-logo-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: auto;
+  margin-bottom: auto;
+  margin-left: 50px;
+  padding: 40px 0;
+  width: 100%;
+}
+
+.analysis-us-logo {
+  width: 220px;
+  max-width: 100%;
+  opacity: 1;
+  filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.3));
+  animation: floatLogo 6s ease-in-out infinite alternate;
+}
+
+@keyframes floatLogo {
+  0% { transform: translateY(0px); opacity: 0.8; }
+  100% { transform: translateY(-10px); opacity: 1; }
+}
