@@ -5,10 +5,10 @@ export const stageMessages: Record<ScanStage, string> = {
   waiting: "Hej, połóż tu coś!",
   object_detected: "Wykryto obiekt! 🎯",
   scanning: "Skanowanie znaleziska! 🖼️",
-  yolo_result: "Szukam kształtów! 🔎",
-  gradcam_result: "Gdzie patrzy Sztuczna Inteligencja? 🗺️",
-  activation_grid: "Aktywacja mózgu AI! 🧠",
-  gemini_result: "Tworzę twoją opowieść... 🪄",
+  yolo_result: "Rozpoznano obiekt! 🔎",
+  gradcam_result: "Wyjaśnienie decyzji 🌐",
+  activation_grid: "Aktywacja neuronów! 🧠",
+  gemini_result: "Tworzenie karty odkrywcy!",
   card_result: "Wow! Nowe znalezisko! 🏆",
   error: "Ups! Coś poszło nie tak ⚠️",
 };
@@ -21,7 +21,7 @@ export const stageCopy: Record<ScreenMode, string> = {
   scanning:
     "Patrz! Skaner zaczyna tworzyć mapę cech! 🗺️",
   analysis:
-    "Teraz AI pokazuje swoje „myślenie” – najpierw ramki, potem mapa ciepła, neurony i na końcu magiczna opowieść!",
+    "Sztuczny mózg rozpoczyna analizę!",
   card:
     "Gotowe! Opowiadacz wymyślił opowieść o twoim skarbie. Nazwij siebie i wejdź do rankingu!",
   error: "WYSTĄPIŁ BŁĄD! Poproś pomocnika stanowiska o pomoc.",
@@ -29,6 +29,10 @@ export const stageCopy: Record<ScreenMode, string> = {
 
 export const stageSubtitle: Partial<Record<ScanStage, string>> = {
   object_detected: "Algorytm skanera wykrył ruch na stoisku! Ciekawe, co tym razem znaleźliście..",
+  activation_grid: "Mózg sztucznej inteligencji zaczyna działać!",
+  yolo_result: "Zobacz, Skaner AI rozpoznał twój przedmiot!",
+  gradcam_result: "Spójrzmy dlaczego Sztuczna Inteligencja podjęła taką decyzję!",
+  gemini_result: "Ostatni krok! Potężny model językowy analizuje dane i własnymi słowami pisze opowieść o Twoim skarbie.",
 };
 
 export const ttsLines: Partial<Record<ScanStage, string>> = {
@@ -45,19 +49,19 @@ export const ttsLines: Partial<Record<ScanStage, string>> = {
 export const missionSteps = [
   { label: "Skanowanie znaleziska", hint: "Utworzenie mapy cech", emoji: "🔎" },
   { label: "Aktywacja neuronów", hint: "Przetworzenie informacji przez AI", emoji: "🧠" },
-  { label: "Kształty", hint: "Detektor", emoji: "🎯" },
-  { label: "Heatmapa", hint: "Punkty ciepła", emoji: "🔥" },
-  { label: "Opowieść", hint: "AI Twórca", emoji: "✨" },
+  { label: "Rozpoznanie obiektu", hint: "Klasyfikacja rozpoznanego obiektu", emoji: "🎯" },
+  { label: "Mapa ciepła", hint: "Wytłumaczenie decyzji Sztucznej Inteligencji", emoji: "🔥" },
+  { label: "Karta odkrywcy", hint: "Wpis znaleziska do bazy danych", emoji: "✨" },
 ] as const;
 
 export const stageTransitions: Partial<
   Record<ScanStage, { emoji: string; label: string; kidLine: string }>
 > = {
   scanning: { emoji: "🔎", label: "Skanowanie Znaleziska", kidLine: "Skaner rozpoczyna analizę!" },
-  yolo_result: { emoji: "🎯", label: "Detekcja Kształtów", kidLine: "Znalazłam kształty!" },
-  gradcam_result: { emoji: "🔥", label: "Mapa ciepła", kidLine: "Tu AI patrzyło najmocniej!" },
+  yolo_result: { emoji: "🎯", label: "Rozpoznanie obiektu", kidLine: "Skaner rozpoznał twoje znalezisko!" },
+  gradcam_result: { emoji: "🔥", label: "Mapa ciepła", kidLine: "Wyjaśnienie decyzji Skanera w praktyce!" },
   activation_grid: { emoji: "🧠", label: "Aktywacja neuronów", kidLine: "Skaner zaczyna przetwarzać informacje!" },
-  gemini_result: { emoji: "✨", label: "AI pisze historię", kidLine: "Tworzę opowieść…" },
+  gemini_result: { emoji: "✨", label: "Karta odkrywcy", kidLine: "Skaner podsumowuje informacje!" },
   card_result: { emoji: "🏆", label: "Karta gotowa!", kidLine: "Super robota!" },
 };
 
@@ -83,24 +87,24 @@ export const scienceFacts: Partial<Record<ScanStage, { emoji: string; title: str
     body: "Neurony AI to mali cyfrowi pomocnicy, którzy wspólnie uczą komputer rozumieć to, co właśnie widzi na obrazku.",
   },
   yolo_result: {
-    emoji: "🎯",
-    title: "Detektor Kształtów",
-    body: "Zielone ramki to zbiory pikseli, które przypominają komputerowi rzeczy z jego ogromnej biblioteki pamięci.",
+    emoji: "🟩",
+    title: "Rozpoznanie kształtów",
+    body: "Sztuczna Inteligencja błyskawicznie przeszukuje miliony wzorców, by dopasować kształt do znanych jej przedmiotów!",
   },
   gradcam_result: {
     emoji: "🔥",
-    title: "Gdzie patrzy AI?",
-    body: "Kolorowe plamy pokazują nam, które miejsca na zdjęciu były dla sztucznej inteligencji najważniejsze przy decyzji.",
+    title: "Mapa ciepła",
+    body: "Jest to sposób na wyjaśnienie decyzji podjętej przez AI. Skaner rozpoznaje przedmiot po analizie żółtych oraz czerwonych miejsc!",
   },
   gemini_result: {
     emoji: "✨",
-    title: "AI Opowiadacz",
-    body: "Inteligentny pomocnik zbiera wszystkie informacje o skarbie i na ich podstawie pisze dla Ciebie kreatywną historię!",
+    title: "Tworzenie karty",
+    body: "Inteligentny moduł skanera, na podstawie wcześniejszych danych, zaczyna przewidywać nazwę oraz opis twojego artefaktu.",
   },
   card_result: {
     emoji: "🏆",
     title: "Misja zaliczona!",
-    body: "Twój skarb dołącza do wielkiej kolekcji odkrywców! Każde skanowanie to prawdziwa nauka o świecie maszyn.",
+    body: "Twój skarb dołącza do wielkiej kolekcji odkrywców! Każde skanowanie to prawdziwa nauka o świecie AI.",
   },
 };
 

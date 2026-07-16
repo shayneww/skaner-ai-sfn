@@ -428,7 +428,7 @@ export default function Scanner() {
     if (auto) {
       setStageDetail("Poczekaj na analizę... Sztuczna Inteligencja właśnie bada Twój artefakt!");
     } else {
-      setStageDetail("Aby poddać znaleziony przedmiot analizie, wybierz model skanera oraz kliknij przycisk Skanuj.");
+      setStageDetail("Obiekt został zeskanowany!");
     }
     return imageData;
   }, []);
@@ -445,7 +445,7 @@ export default function Scanner() {
     setIsStageActive(false);
     setProcessStage("scanning");
     bumpStageTransition("scanning");
-    setStageDetail("Jak Sztuczna Inteligencja rozpoznaje przedmiot?");
+    setStageDetail("Jak Sztuczna Inteligencja widzi obraz?");
 
     const transition = async (stage: ScanStage, detail: string, durationMs: number) => {
       setIsStageActive(false);
@@ -473,17 +473,17 @@ export default function Scanner() {
       const [data] = await Promise.all([apiPromise, wait(scanStageDurationsMs.scanning)]);
       setResult(data);
 
-      await transition("activation_grid", "Neurony świecą mocniej tam, gdzie coś im pasuje! 💡", scanStageDurationsMs.activationGrid);
-      await transition("yolo_result", "Zielone ramki = rzeczy, które AI rozpoznało! 🟩", scanStageDurationsMs.yoloResult);
+      await transition("activation_grid", "Jak Sztuczna Inteligencja myśli? 💡", scanStageDurationsMs.activationGrid);
+      await transition("yolo_result", "Jak Sztuczna Inteligencja rozpoznaje twoje znalezisko?", scanStageDurationsMs.yoloResult);
 
       const gradcamDuration = data.explanation_image ? scanStageDurationsMs.gradcamResult : scanStageDurationsMs.gradcamSkip;
       await transition(
         "gradcam_result",
-        data.explanation_image ? "Mapa ciepła pokazuje, gdzie AI patrzyło najmocniej! 🔥" : "Tym razem bez heatmapy - lecimy dalej!",
+        data.explanation_image ? "Czym jest mapa ciepła? 🔥" : "Skaner nie mógł utworzyć mapy ciepła..",
         gradcamDuration
       );
 
-      await transition("gemini_result", "Gemini wymyśla imię i historię twojego skarbu... ✍", scanStageDurationsMs.geminiResult);
+      await transition("gemini_result", "Jak modele językowe generują tekst?", scanStageDurationsMs.geminiResult);
 
       if (data.artifact?.error) {
         setProcessStage("error");
@@ -732,7 +732,7 @@ export default function Scanner() {
 
                   {processStage === "scanning" && (
                     <div className="feature-map-panel is-in-panel">
-                      <p className="feature-map-label">Mapa Cech (Wektory Tensorów)</p>
+                      <p className="feature-map-label">Mapa Cech</p>
                       <div className="feature-map-wrapper">
                         <canvas ref={featureMapCanvasRef} className="feature-map-canvas" />
                         <div className="feature-map-matrix">
@@ -785,7 +785,7 @@ export default function Scanner() {
                 <div className="analysis-stack">
                   {showYoloBoxes && (
                     <div className="result-card is-visible">
-                      <p className="result-kicker">🎯 Rozpoznane Kształty</p>
+                      <p className="result-kicker">🎯 Rozpoznane Artefakty</p>
                       <ul className="detection-list">
                         {result?.detections?.map((det, index) => (
                           <li key={`${det.label}-${index}`}>
@@ -811,7 +811,7 @@ export default function Scanner() {
                   <div className="storybook-details">
                     <p className="storybook-detail-label">Magiczna moc</p>
                     <p>{result?.artifact?.power}</p>
-                    <p className="storybook-detail-label">Opowieść</p>
+                    <p className="storybook-detail-label">Opis</p>
                     <p className="storybook-description">{result?.artifact?.description}</p>
                   </div>
 

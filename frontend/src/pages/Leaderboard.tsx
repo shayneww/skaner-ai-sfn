@@ -99,7 +99,6 @@ export default function Ranking() {
           </div>
 
           <div className="discovery-counter" style={{ textAlign: 'right', background: 'rgba(4, 14, 46, 0.6)', padding: '16px 32px', borderRadius: '16px', border: '1px solid rgba(139, 244, 255, 0.2)' }}>
-            <p className="cosmic-kicker" style={{ margin: 0, fontSize: '0.9rem', color: 'var(--muted)' }}>Baza Danych</p>
             <h2 style={{ margin: '8px 0 0', fontSize: '2.5rem', color: 'var(--gold)' }}>{artifacts.length}</h2>
             <small style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>Znalezisk online</small>
           </div>
