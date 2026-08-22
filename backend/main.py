@@ -8,6 +8,10 @@ import requests
 
 from yolo_ai import detect_objects_from_bytes
 from gemini_ai import generate_artifact_card
+
+###########################################
+from ollama_ai import generate_artifact_card_ollama
+
 from gradcam_ai import generate_explanation_image
 from database import init_db, load_db, add_entry, LeaderboardEntry
 
@@ -56,20 +60,52 @@ async def detect(
 
     if detections:
         first_label = detections[0]["label"]
+
+        print(f"[YOLO] Wykryty obiekt: {first_label}")
+
+    # 1. Najpierw próbujemy wygenerować kartę przez Gemini
+    try:
+        print(f"[LLM] Próba Gemini dla obiektu: {first_label}")
+
+        artifact = generate_artifact_card(first_label)
+
+        if not artifact or "error" in artifact or "name" not in artifact:
+            raise ValueError("Gemini zwróciło niepełną lub błędną odpowiedź")
+
+        print("[LLM] Karta wygenerowana przez Gemini")
+
+    except Exception as gemini_error:
+        print(f"[LLM] Gemini niedostępne: {gemini_error}")
+        print("[LLM] Przełączam na Ollama + model lokalny...")
+
+        # 2. Jeśli Gemini nie działa, używamy lokalnego Qwena
         try:
-            artifact = generate_artifact_card(first_label)
-            if not artifact or "error" in artifact or "name" not in artifact:
-                raise ValueError("Otrzymano niepełną lub błędną odpowiedź od LLM")
-        except Exception:
+            artifact = (generate_artifact_card_ollama(first_label))
+
+            if (not artifact or "name" not in artifact):
+                raise ValueError("Ollama zwróciła niepełną odpowiedź")
+
+            print("[LLM] Karta wygenerowana przez Ollama + model lokalny")
+
+        except Exception as ollama_error:
+            print(f"[LLM] Ollama również niedostępna: {ollama_error}")
+
+            # 3. Ostateczny fallback, jeśli oba LLM-y zawiodą
             artifact = {
-                "name": f"Tajemniczy artefakt kategorii {first_label}",
+                "name": (f"Tajemniczy artefakt kategorii {first_label}"),
                 "rarity": "Nieznany",
-                "power": f"Rozpoznanie obiektu typu {first_label}",
+                "power": (f"Rozpoznanie obiektu typu {first_label}"),
                 "xp": 10,
-                "description": f"System rozpoznał obiekt jako {first_label}. Karta została utworzona na podstawie wyniku YOLO."
+                "description": (
+                    f"System rozpoznał obiekt jako {first_label}. "
+                    "Karta została utworzona na podstawie wyniku YOLO."
+                )
             }
-        
-        explanation_image = generate_explanation_image(image_bytes, detections)
+
+    explanation_image = generate_explanation_image(
+        image_bytes,
+        detections
+    )
 
     return {
         "model": model_name,

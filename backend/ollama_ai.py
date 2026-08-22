@@ -1,0 +1,211 @@
+import json
+import requests
+
+
+OLLAMA_URL = "http://localhost:11434/api/generate"
+#OLLAMA_MODEL = "qwen3:4b"
+OLLAMA_MODEL = "gemma3:4b"
+
+
+def generate_artifact_card_ollama(label: str):
+    """
+    Generuje Kartę Odkrywcy na podstawie etykiety obiektu
+    zwróconej wcześniej przez YOLO.
+
+    Przykład:
+        YOLO wykrywa "bottle"
+        -> label = "bottle"
+        -> lokalny model generuje kartę butelki
+    """
+
+    if not label or not label.strip():
+        raise ValueError("Nie przekazano etykiety obiektu z YOLO.")
+
+    prompt = f"""
+Jesteś generatorem Kart Odkrywcy w edukacyjnej grze sci-fi dla dzieci.
+
+System YOLO przeanalizował zdjęcie i wykrył następujący obiekt:
+
+{label}
+
+To jest wynik systemu YOLO. Na jego podstawie wygeneruj kreatywną
+Kartę Odkrywcy.
+
+Jeżeli nazwa obiektu z YOLO jest po angielsku, zrozum jej znaczenie
+i twórz całą kartę po polsku.
+
+KRYTERIA RZADKOŚCI:
+
+Pospolity:
+- przedmioty bardzo łatwe do znalezienia,
+- często noszone w kieszeni lub znajdujące się pod ręką,
+- XP: 50-149.
+
+Rzadki:
+- przedmioty, po które zwykle trzeba pójść np. do szuflady,
+  piórnika, kuchni albo łazienki,
+- XP: 151-249.
+
+Epicki:
+- przedmioty bardziej nietypowe, złożone, wartościowe albo takie,
+  których zwykle nie ma się bezpośrednio pod ręką,
+- XP: 250-349.
+
+Legendarny:
+- bardzo nietypowe znaleziska,
+- rzeczy trudne do przyniesienia albo rzadko spotykane
+  na małym biurkowym skanerze,
+- XP: 350-500.
+
+
+ZASADY GENEROWANIA KARTY:
+
+1. "name"
+Nadaj przedmiotowi kreatywną, kosmiczną nazwę po polsku.
+Nazwa powinna mieć maksymalnie 4 słowa.
+Powinna być atrakcyjna dla dzieci.
+
+Przykładowy styl:
+"Kryształowy Zbieracz Słów"
+"Galaktyczny Strażnik Wody"
+"Kosmiczny Łapacz Światła"
+
+Nie kopiuj przykładów, jeżeli nie pasują do wykrytego przedmiotu.
+
+
+2. "rarity"
+Wybierz dokładnie jedną wartość:
+"Pospolity"
+"Rzadki"
+"Epicki"
+"Legendarny"
+
+Rzadkość ma wynikać z tego, jak łatwo uczestnik może znaleźć
+i przynieść dany przedmiot na mały skaner.
+
+
+3. "power"
+Nadaj przedmiotowi jedną zabawną, fantastyczną supermoc.
+Maksymalnie jedno krótkie zdanie.
+Maksymalnie około 100 znaków.
+
+Przykładowy styl:
+"Potrafi zapamiętać każde wypowiedziane w pobliżu słowo."
+
+
+4. "xp"
+Podaj liczbę całkowitą zgodną z wybraną klasą:
+
+Pospolity: 50-149
+Rzadki: 151-249
+Epicki: 250-349
+Legendarny: 350-500
+
+
+5. "description"
+Napisz krótki, ciekawy opis dla dziecka.
+Maksymalnie 2-3 krótkie zdania.
+Nie przekraczaj około 220 znaków.
+
+Opis powinien brzmieć jak fragment galaktycznej encyklopedii.
+Może być fantastyczny i zabawny, ale powinien nawiązywać
+do rzeczywistego zastosowania wykrytego przedmiotu.
+
+
+WAŻNE:
+
+- cała treść ma być po polsku,
+- nie podawaj technicznej nazwy YOLO w karcie,
+- nie wspominaj o YOLO, Qwen, Ollamie, modelu językowym ani sztucznej inteligencji,
+- nie dodawaj komentarzy,
+- nie dodawaj Markdown,
+- nie dodawaj tekstu przed ani po JSON,
+- każdy klucz może wystąpić dokładnie jeden raz,
+- nie dodawaj żadnych innych pól.
+
+Zwróć DOKŁADNIE taki format:
+
+{{
+    "name": "",
+    "rarity": "",
+    "power": "",
+    "xp": 0,
+    "description": ""
+}}
+"""
+
+    response = requests.post(
+        OLLAMA_URL,
+        json={
+            "model": OLLAMA_MODEL,
+            "prompt": prompt,
+            "stream": False,
+            "think": False,
+            "format": "json",
+            "options": {
+                "temperature": 0.3
+            }
+        },
+        timeout=120
+    )
+
+    response.raise_for_status()
+
+    data = response.json()
+    text = data.get("response", "").strip()
+
+    if not text:
+        raise ValueError("Ollama zwróciła pustą odpowiedź.")
+
+    text = (
+        text
+        .replace("```json", "")
+        .replace("```", "")
+        .strip()
+    )
+
+    card = json.loads(text)
+
+    required_keys = {
+        "name",
+        "rarity",
+        "power",
+        "xp",
+        "description"
+    }
+
+    if set(card.keys()) != required_keys:
+        raise ValueError(
+            f"Niepoprawna struktura karty. "
+            f"Otrzymane pola: {list(card.keys())}"
+        )
+
+    rarity_ranges = {
+        "Pospolity": (50, 149),
+        "Rzadki": (151, 249),
+        "Epicki": (250, 349),
+        "Legendarny": (350, 500)
+    }
+
+    rarity = card["rarity"]
+
+    if rarity not in rarity_ranges:
+        raise ValueError(
+            f"Niepoprawna rzadkość zwrócona przez model: {rarity}"
+        )
+
+    try:
+        xp = int(card["xp"])
+    except (TypeError, ValueError):
+        raise ValueError("Model zwrócił niepoprawną wartość XP.")
+
+    min_xp, max_xp = rarity_ranges[rarity]
+
+    if xp < min_xp:
+        xp = min_xp
+    elif xp > max_xp:
+        xp = max_xp
+
+    card["xp"] = xp
+
+    return card
