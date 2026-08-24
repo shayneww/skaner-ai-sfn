@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import confetti from "canvas-confetti";
 import usLogo from '../assets/uniwersytet-slaski_logo_na_osi_biale.svg';
 
-import type { ScanStage, ScanResult, LeaderboardAddResponse } from "../types/scanner";
+import type { ScanStage, ScanResult, LeaderboardAddResponse, ArtifactCard } from "../types/scanner";
 
 import {
   stageMessages,
@@ -25,6 +25,57 @@ import {
   translateDetectionLabel,
   getCardRarityClass,
 } from "../utils/scanner";
+
+const EDUCATION_BONUS_XP = 25;
+const HEATMAP_QUIZ_FEEDBACK_MS = 1600;
+
+type PredictionCheckResult = "correct" | "incorrect" | "unknown";
+
+const acceptedPredictionAnswers: Record<string, string[]> = {
+  "cell phone": ["telefon", "smartfon", "komórka", "komorka", "telefon komórkowy", "telefon komorkowy"],
+  mouse: ["mysz", "myszka", "myszka komputerowa"],
+  remote: ["pilot", "pilot do telewizora", "pilot tv"],
+  bottle: ["butelka"],
+  cup: ["kubek", "filiżanka", "filizanka"],
+  keyboard: ["klawiatura"],
+  laptop: ["laptop", "komputer", "komputer przenośny", "komputer przenosny"],
+  book: ["książka", "ksiazka"],
+  clock: ["zegar", "zegarek"],
+  scissors: ["nożyczki", "nozyczki"],
+};
+
+const heatmapQuizOptions = [
+  { id: "important-areas", label: "👀 Miejsca, które były ważne dla decyzji AI" },
+  { id: "cold-object", label: "🧊 Czy przedmiot jest zimny" },
+  { id: "object-weight", label: "⚖️ Ile waży przedmiot" },
+  { id: "xp-points", label: "⭐ Ile punktów XP dostaniesz" },
+] as const;
+
+const normalizeQuizText = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+
+const getPrimaryDetectionLabel = (scanResult: ScanResult) => scanResult.detections?.[0]?.label;
+
+const checkPredictionAnswer = (answer: string, scanResult: ScanResult): PredictionCheckResult => {
+  const label = getPrimaryDetectionLabel(scanResult);
+  if (!label) return "unknown";
+
+  const acceptedAnswers = acceptedPredictionAnswers[normalizeQuizText(label)];
+  if (!acceptedAnswers) return "unknown";
+
+  const normalizedAnswer = normalizeQuizText(answer);
+  return acceptedAnswers.some((acceptedAnswer) => normalizeQuizText(acceptedAnswer) === normalizedAnswer)
+    ? "correct"
+    : "incorrect";
+};
+
+const getArtifactXp = (artifact: ArtifactCard) => artifact.xp ?? 5;
 
 function UnifiedTip({ stage, detail, hasCapturedImage }: { stage: ScanStage; detail: string; hasCapturedImage: boolean }) {
   const fact = scienceFacts[stage];
@@ -241,6 +292,16 @@ export default function Scanner() {
   const [leaderboardPosition, setLeaderboardPosition] = useState<number | null>(null);
   const [stageFlashKey, setStageFlashKey] = useState(0);
   const [titlePopKey, setTitlePopKey] = useState(0);
+  const [predictionInput, setPredictionInput] = useState("");
+  const [predictionAnswer, setPredictionAnswer] = useState("");
+  const [predictionResult, setPredictionResult] = useState<PredictionCheckResult | null>(null);
+  const [predictionFeedback, setPredictionFeedback] = useState("");
+  const [predictionSubmitted, setPredictionSubmitted] = useState(false);
+  const [selectedHeatmapAnswer, setSelectedHeatmapAnswer] = useState<string | null>(null);
+  const [heatmapQuizResult, setHeatmapQuizResult] = useState<boolean | null>(null);
+  const [heatmapQuizFeedback, setHeatmapQuizFeedback] = useState("");
+  const [heatmapQuizSubmitted, setHeatmapQuizSubmitted] = useState(false);
+  const [bonusXp, setBonusXp] = useState(0);
 
   const selectedModelRef = useRef("yolov8");
   const streamRef = useRef<MediaStream | null>(null);
@@ -258,6 +319,15 @@ export default function Scanner() {
   const countdownStartRef = useRef<number | null>(null);
   const isPausedRef = useRef(false);
   const isScanningRef = useRef(false);
+  const predictionResolverRef = useRef<((answer: string) => void) | null>(null);
+  const heatmapQuizResolverRef = useRef<(() => void) | null>(null);
+  const heatmapQuizTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const predictionSubmittedRef = useRef(false);
+  const predictionScoredRef = useRef(false);
+  const heatmapQuizScoredRef = useRef(false);
+  const bonusXpRef = useRef(0);
+  const leaderboardSubmittedRef = useRef(false);
+  const leaderboardRequestInFlightRef = useRef(false);
 
   const screenMode = getScreenMode(hasStarted, processStage);
   const missionStepIndex = getMissionStepIndex(screenMode, processStage);
@@ -275,12 +345,171 @@ export default function Scanner() {
   const showGradcamHeatmap = processStage === "gradcam_result" && isStageActive && Boolean(result?.explanation_image);
   const showActivationGrid = processStage === "activation_grid" && isStageActive;
   const showGeminiOverlay = processStage === "gemini_result" && isStageActive;
+  const trimmedPredictionInput = predictionInput.trim();
+  const canSubmitPrediction = trimmedPredictionInput.length > 0 && !predictionSubmitted;
+  const showYoloFeedback = processStage === "yolo_result" && isStageActive && Boolean(predictionFeedback);
+  const cardBaseXp = result?.artifact?.xp ?? 0;
+  const cardTotalXp = cardBaseXp + bonusXp;
 
   const bumpStageTransition = useCallback((stage: ScanStage) => {
     if (stageTransitions[stage]) {
       setStageFlashKey((k) => k + 1);
     }
     setTitlePopKey((k) => k + 1);
+  }, []);
+
+  const clearHeatmapQuizTimeout = useCallback(() => {
+    if (heatmapQuizTimeoutRef.current) {
+      clearTimeout(heatmapQuizTimeoutRef.current);
+      heatmapQuizTimeoutRef.current = null;
+    }
+  }, []);
+
+  const resetEducationState = useCallback(() => {
+    clearHeatmapQuizTimeout();
+    setPredictionInput("");
+    setPredictionAnswer("");
+    setPredictionResult(null);
+    setPredictionFeedback("");
+    setPredictionSubmitted(false);
+    setSelectedHeatmapAnswer(null);
+    setHeatmapQuizResult(null);
+    setHeatmapQuizFeedback("");
+    setHeatmapQuizSubmitted(false);
+    setBonusXp(0);
+    predictionSubmittedRef.current = false;
+    predictionScoredRef.current = false;
+    heatmapQuizScoredRef.current = false;
+    predictionResolverRef.current = null;
+    heatmapQuizResolverRef.current = null;
+    bonusXpRef.current = 0;
+    leaderboardSubmittedRef.current = false;
+    leaderboardRequestInFlightRef.current = false;
+  }, [clearHeatmapQuizTimeout]);
+
+  const addEducationBonus = useCallback(() => {
+    bonusXpRef.current = Math.min(EDUCATION_BONUS_XP * 2, bonusXpRef.current + EDUCATION_BONUS_XP);
+    setBonusXp(bonusXpRef.current);
+  }, []);
+
+  const waitForPredictionAnswer = useCallback(() => {
+    setIsStageActive(true);
+    setProcessStage("prediction");
+    setStageDetail("Wpisz swój kosmiczny typ. AI analizuje zdjęcie samodzielnie!");
+    bumpStageTransition("prediction");
+
+    return new Promise<string>((resolve) => {
+      predictionResolverRef.current = resolve;
+    });
+  }, [bumpStageTransition]);
+
+  const handlePredictionSubmit = useCallback((event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    const answer = predictionInput.trim();
+    if (!answer || predictionSubmittedRef.current) return;
+
+    predictionSubmittedRef.current = true;
+    setPredictionSubmitted(true);
+    setPredictionInput(answer);
+    setPredictionAnswer(answer);
+    predictionResolverRef.current?.(answer);
+    predictionResolverRef.current = null;
+  }, [predictionInput]);
+
+  const scorePredictionAnswer = useCallback((answer: string, scanResult: ScanResult) => {
+    if (predictionScoredRef.current) return;
+    predictionScoredRef.current = true;
+
+    const checkResult = checkPredictionAnswer(answer, scanResult);
+    setPredictionResult(checkResult);
+
+    if (checkResult === "correct") {
+      addEducationBonus();
+      setPredictionFeedback("🎉 Super! AI też to zobaczyło! +25 XP");
+      return;
+    }
+
+    if (checkResult === "incorrect") {
+      setPredictionFeedback("🤖 AI zobaczyło coś innego!");
+      return;
+    }
+
+    setPredictionFeedback("✨ Zobaczmy, co odkryło AI!");
+  }, [addEducationBonus]);
+
+  const waitForHeatmapQuizAnswer = useCallback(() => {
+    setIsStageActive(true);
+    setSelectedHeatmapAnswer(null);
+    setHeatmapQuizResult(null);
+    setHeatmapQuizFeedback("");
+    setHeatmapQuizSubmitted(false);
+    setProcessStage("heatmap_quiz");
+    setStageDetail("Kolorowa mapa pokaże, na co patrzyła AI podczas decyzji.");
+    bumpStageTransition("heatmap_quiz");
+
+    return new Promise<void>((resolve) => {
+      heatmapQuizResolverRef.current = resolve;
+    });
+  }, [bumpStageTransition]);
+
+  const handleHeatmapQuizAnswer = useCallback((answerId: string) => {
+    if (heatmapQuizScoredRef.current) return;
+
+    const isCorrect = answerId === "important-areas";
+    heatmapQuizScoredRef.current = true;
+    setHeatmapQuizSubmitted(true);
+    setSelectedHeatmapAnswer(answerId);
+    setHeatmapQuizResult(isCorrect);
+
+    if (isCorrect) {
+      addEducationBonus();
+      setHeatmapQuizFeedback("🎉 Tak! Mapa pokazuje ważne miejsca obrazu. +25 XP");
+    } else {
+      setHeatmapQuizFeedback("✨ Blisko! Mapa pokazuje miejsca ważne dla decyzji AI.");
+    }
+
+    clearHeatmapQuizTimeout();
+    heatmapQuizTimeoutRef.current = setTimeout(() => {
+      heatmapQuizResolverRef.current?.();
+      heatmapQuizResolverRef.current = null;
+      heatmapQuizTimeoutRef.current = null;
+    }, HEATMAP_QUIZ_FEEDBACK_MS);
+  }, [addEducationBonus, clearHeatmapQuizTimeout]);
+
+  const submitLeaderboardEntry = useCallback(async (
+    artifact: ArtifactCard,
+    imageData: string,
+    authorName: string
+  ) => {
+    if (leaderboardSubmittedRef.current || leaderboardRequestInFlightRef.current) return;
+    leaderboardRequestInFlightRef.current = true;
+
+    try {
+      const totalXp = getArtifactXp(artifact) + bonusXpRef.current;
+      const leaderboardResponse = await fetch("http://localhost:8000/api/leaderboard/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          artifact_name: artifact.name || "Tajemniczy Artefakt",
+          rarity: artifact.rarity || "Zwykły",
+          power: artifact.power || 10,
+          xp: totalXp,
+          description: artifact.description || "Brak opisu",
+          author: authorName,
+          raw_image_base64: imageData,
+        }),
+      });
+
+      if (leaderboardResponse.ok) {
+        leaderboardSubmittedRef.current = true;
+        const leaderboardData = (await leaderboardResponse.json()) as LeaderboardAddResponse;
+        setLeaderboardPosition(getLeaderboardPosition(leaderboardData));
+      }
+    } catch (dbError) {
+      console.error("Błąd zapisu rankingu:", dbError);
+    } finally {
+      leaderboardRequestInFlightRef.current = false;
+    }
   }, []);
 
   useEffect(() => {
@@ -356,6 +585,7 @@ export default function Scanner() {
   }, [processStage]);
 
   const startMission = () => {
+    resetEducationState();
     setHasStarted(true);
     setStageDetail(stageMessages.waiting);
   };
@@ -387,6 +617,7 @@ export default function Scanner() {
   }, []);
 
   const resetScannerFlow = useCallback(() => {
+    resetEducationState();
     setLeaderboardPosition(null);
     setCapturedImage(null);
     setResult(null);
@@ -406,9 +637,10 @@ export default function Scanner() {
     requestAnimationFrame(() => {
       void reattachCamera();
     });
-  }, [reattachCamera]);
+  }, [reattachCamera, resetEducationState]);
 
   const capturePhoto = useCallback((isAuto: boolean | any = false): string | null => {
+    resetEducationState();
     const auto = isAuto === true;
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -431,7 +663,7 @@ export default function Scanner() {
       setStageDetail("Obiekt został zeskanowany!");
     }
     return imageData;
-  }, []);
+  }, [resetEducationState]);
 
   const handleScan = useCallback(async (imageDataRaw?: string) => {
     const targetImage = imageDataRaw || capturedImage;
@@ -442,10 +674,7 @@ export default function Scanner() {
 
     if (isScanningRef.current) return;
     isScanningRef.current = true;
-    setIsStageActive(false);
-    setProcessStage("scanning");
-    bumpStageTransition("scanning");
-    setStageDetail("Jak Sztuczna Inteligencja widzi obraz?");
+    resetEducationState();
 
     const transition = async (stage: ScanStage, detail: string, durationMs: number) => {
       setIsStageActive(false);
@@ -465,16 +694,33 @@ export default function Scanner() {
       const apiPromise = fetch(
         `http://localhost:8000/api/detect?model_name=${selectedModelRef.current}`,
         { method: "POST", body: formData }
-      ).then((res) => res.json() as Promise<ScanResult>);
+      )
+        .then((res) => res.json() as Promise<ScanResult>)
+        .then(
+          (data) => ({ data, error: null }),
+          (error: unknown) => ({ data: null, error })
+        );
+
+      const submittedPrediction = await waitForPredictionAnswer();
+
+      setIsStageActive(false);
+      setProcessStage("scanning");
+      bumpStageTransition("scanning");
+      setStageDetail("Jak Sztuczna Inteligencja widzi obraz?");
 
       await wait(3200);
       setIsStageActive(true);
 
-      const [data] = await Promise.all([apiPromise, wait(scanStageDurationsMs.scanning)]);
+      const [apiResult] = await Promise.all([apiPromise, wait(scanStageDurationsMs.scanning)]);
+      if (apiResult.error) throw apiResult.error;
+      const data = apiResult.data;
+      if (!data) throw new Error("Brak wyniku skanowania.");
       setResult(data);
+      scorePredictionAnswer(submittedPrediction, data);
 
       await transition("activation_grid", "Jak Sztuczna Inteligencja myśli? 💡", scanStageDurationsMs.activationGrid);
       await transition("yolo_result", "Jak Sztuczna Inteligencja rozpoznaje twoje znalezisko?", scanStageDurationsMs.yoloResult);
+      await waitForHeatmapQuizAnswer();
 
       const gradcamDuration = data.explanation_image ? scanStageDurationsMs.gradcamResult : scanStageDurationsMs.gradcamSkip;
       await transition(
@@ -504,28 +750,7 @@ export default function Scanner() {
         });
         await wait(scanStageDurationsMs.cardReveal);
 
-        try {
-          const leaderboardResponse = await fetch("http://localhost:8000/api/leaderboard/add", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              artifact_name: data.artifact?.name || "Tajemniczy Artefakt",
-              rarity: data.artifact?.rarity || "Zwykły",
-              power: data.artifact?.power || 10,
-              xp: data.artifact?.xp || 5,
-              description: data.artifact?.description || "Brak opisu",
-              author: authorRef.current,
-              raw_image_base64: targetImage,
-            }),
-          });
-
-          if (leaderboardResponse.ok) {
-            const leaderboardData = (await leaderboardResponse.json()) as LeaderboardAddResponse;
-            setLeaderboardPosition(getLeaderboardPosition(leaderboardData));
-          }
-        } catch (dbError) {
-          console.error("Błąd zapisu rankingu:", dbError);
-        }
+        await submitLeaderboardEntry(data.artifact, targetImage, authorRef.current);
       }
     } catch (error) {
       console.error("Błąd podczas skanowania:", error);
@@ -534,32 +759,19 @@ export default function Scanner() {
     } finally {
       isScanningRef.current = false;
     }
-  }, [capturedImage, bumpStageTransition]);
+  }, [
+    capturedImage,
+    bumpStageTransition,
+    resetEducationState,
+    waitForPredictionAnswer,
+    scorePredictionAnswer,
+    waitForHeatmapQuizAnswer,
+    submitLeaderboardEntry,
+  ]);
 
   const submitToLeaderboard = async () => {
     if (!result?.artifact || !capturedImage) return;
-    try {
-      const leaderboardResponse = await fetch("http://localhost:8000/api/leaderboard/add", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          artifact_name: result.artifact.name || "Tajemniczy Artefakt",
-          rarity: result.artifact.rarity || "Zwykły",
-          power: result.artifact.power || 10,
-          xp: result.artifact.xp || 5,
-          description: result.artifact.description || "Brak opisu",
-          author: author,
-          raw_image_base64: capturedImage,
-        }),
-      });
-
-      if (leaderboardResponse.ok) {
-        const leaderboardData = (await leaderboardResponse.json()) as LeaderboardAddResponse;
-        setLeaderboardPosition(getLeaderboardPosition(leaderboardData));
-      }
-    } catch (dbError) {
-      console.error("Błąd zapisu rankingu:", dbError);
-    }
+    await submitLeaderboardEntry(result.artifact, capturedImage, author);
   };
 
   const handleAuthorChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -783,6 +995,24 @@ export default function Scanner() {
 
               {screenMode === "analysis" && (
                 <div className="analysis-stack">
+                  {processStage === "prediction" && (
+                    <form className="education-interaction-card" onSubmit={handlePredictionSubmit}>
+                      <div className="education-orbit-icon" aria-hidden="true">🤖</div>
+                      <label htmlFor="prediction-input">Jak myślisz, co jest na skanerze?</label>
+                      <input
+                        id="prediction-input"
+                        value={predictionInput}
+                        onChange={(event) => setPredictionInput(event.target.value)}
+                        placeholder="np. myszka, telefon, pilot..."
+                        disabled={predictionSubmitted}
+                        autoComplete="off"
+                      />
+                      <button type="submit" className="primary-button giant-button" disabled={!canSubmitPrediction}>
+                        Sprawdźmy! 🚀
+                      </button>
+                    </form>
+                  )}
+
                   {showYoloBoxes && (
                     <div className="result-card is-visible">
                       <p className="result-kicker">🎯 Rozpoznane Artefakty</p>
@@ -793,6 +1023,58 @@ export default function Scanner() {
                           </li>
                         ))}
                       </ul>
+                      {showYoloFeedback && (
+                        <div className={`quiz-feedback ${predictionResult === "correct" ? "is-correct" : ""}`}>
+                          {predictionAnswer && <span>Twój typ: {predictionAnswer}</span>}
+                          <strong>{predictionFeedback}</strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {showYoloFeedback && !showYoloBoxes && (
+                    <div className="result-card is-visible">
+                      <p className="result-kicker">🎯 Rozpoznane Artefakty</p>
+                      <div className="quiz-feedback">
+                        {predictionAnswer && <span>Twój typ: {predictionAnswer}</span>}
+                        <strong>{predictionFeedback}</strong>
+                      </div>
+                    </div>
+                  )}
+
+                  {processStage === "heatmap_quiz" && (
+                    <div className="education-interaction-card heatmap-quiz-card">
+                      <div className="education-orbit-icon" aria-hidden="true">🔥</div>
+                      <div className="heatmap-quiz-options" role="group" aria-label="Pytanie o mapę cieplną AI">
+                        {heatmapQuizOptions.map((option) => {
+                          const isSelected = selectedHeatmapAnswer === option.id;
+                          const isCorrectAnswer = option.id === "important-areas";
+                          const optionClass = [
+                            "heatmap-quiz-option",
+                            isSelected ? "is-selected" : "",
+                            heatmapQuizSubmitted && isCorrectAnswer ? "is-correct" : "",
+                            isSelected && heatmapQuizResult === false ? "is-wrong" : "",
+                          ].filter(Boolean).join(" ");
+
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              className={optionClass}
+                              onClick={() => handleHeatmapQuizAnswer(option.id)}
+                              disabled={heatmapQuizSubmitted}
+                              aria-pressed={isSelected}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {heatmapQuizFeedback && (
+                        <p className={`quiz-feedback ${heatmapQuizResult ? "is-correct" : ""}`}>
+                          <strong>{heatmapQuizFeedback}</strong>
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -821,6 +1103,11 @@ export default function Scanner() {
                     <div className="author-input-section storybook-card rarity-legendary" style={{ marginTop: '24px', padding: '16px' }}>
                       <p className="storybook-kicker">🏆 Nagroda Odkrywcy!</p>
                       <label style={{ display: 'block', marginBottom: '8px', color: 'var(--moon)', fontWeight: 'bold' }}>Zapisz swoje znalezisko w dzienniku pokładowym i wejdź do rankingu!</label>
+                      <div className="xp-summary" aria-label="Podsumowanie punktów XP">
+                        <span>Karta: +{cardBaseXp} XP</span>
+                        <span>Bonus: +{bonusXp} XP</span>
+                        <strong>Razem: +{cardTotalXp} XP</strong>
+                      </div>
                       <input
                         value={author}
                         onChange={handleAuthorChange}
@@ -837,6 +1124,11 @@ export default function Scanner() {
                   ) : (
                     <div className="storybook-ranking storybook-card rarity-epic" style={{ marginTop: '24px' }}>
                       <p className="storybook-kicker">🌟 Kosmiczny Awans!</p>
+                      <div className="xp-summary" aria-label="Podsumowanie punktów XP">
+                        <span>Karta: +{cardBaseXp} XP</span>
+                        <span>Bonus: +{bonusXp} XP</span>
+                        <strong>Razem: +{cardTotalXp} XP</strong>
+                      </div>
                       <p style={{ fontSize: '1.2rem', marginBottom: '16px' }}>Wskakujesz na <strong>#{leaderboardPosition}</strong> miejsce w rankingu kosmicznym!</p>
                       <button onClick={resetScannerFlow} className="primary-button giant-button" style={{ width: '100%' }}>
                         Skanuj kolejny skarb!

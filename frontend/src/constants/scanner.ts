@@ -4,8 +4,10 @@ export const stageMessages: Record<ScanStage, string> = {
   idle: "Budzę się..",
   waiting: "Hej, połóż tu coś!",
   object_detected: "Wykryto obiekt! 🎯",
+  prediction: "🤖 Zgadnij, co zobaczy AI!",
   scanning: "Skanowanie znaleziska! 🖼️",
   yolo_result: "Rozpoznano obiekt! 🔎",
+  heatmap_quiz: "Co pokaże kolorowa mapa cieplna AI?",
   gradcam_result: "Wyjaśnienie decyzji 🌐",
   activation_grid: "Aktywacja neuronów! 🧠",
   gemini_result: "Tworzenie karty odkrywcy!",
@@ -29,8 +31,10 @@ export const stageCopy: Record<ScreenMode, string> = {
 
 export const stageSubtitle: Partial<Record<ScanStage, string>> = {
   object_detected: "Algorytm skanera wykrył ruch na stoisku! Ciekawe, co tym razem znaleźliście..",
+  prediction: "Jak myślisz, co jest na skanerze?",
   activation_grid: "Mózg sztucznej inteligencji zaczyna działać!",
   yolo_result: "Zobacz, Skaner AI rozpoznał twój przedmiot!",
+  heatmap_quiz: "Zanim zobaczymy mapę ciepła, wybierz kosmiczną odpowiedź.",
   gradcam_result: "Spójrzmy dlaczego Sztuczna Inteligencja podjęła taką decyzję!",
   gemini_result: "Ostatni krok! Potężny model językowy analizuje dane i własnymi słowami pisze opowieść o Twoim skarbie.",
 };
@@ -38,8 +42,10 @@ export const stageSubtitle: Partial<Record<ScanStage, string>> = {
 export const ttsLines: Partial<Record<ScanStage, string>> = {
   waiting: "Połóż przedmiot.",
   object_detected: "Wykryto obiekt.",
+  prediction: "Zgadnij, co zobaczy sztuczna inteligencja.",
   scanning: "Skanowanie.",
   yolo_result: "Rozpoznano przedmioty.",
+  heatmap_quiz: "Co pokaże mapa cieplna?",
   gradcam_result: "Analiza mapy ciepła.",
   activation_grid: "Neurony.",
   gemini_result: "Tworzenie opowieści.",
@@ -57,8 +63,10 @@ export const missionSteps = [
 export const stageTransitions: Partial<
   Record<ScanStage, { emoji: string; label: string; kidLine: string }>
 > = {
+  prediction: { emoji: "🤖", label: "Kosmiczne zgadywanie", kidLine: "Najpierw zgadujesz, potem sprawdzamy AI!" },
   scanning: { emoji: "🔎", label: "Skanowanie Znaleziska", kidLine: "Skaner rozpoczyna analizę!" },
   yolo_result: { emoji: "🎯", label: "Rozpoznanie obiektu", kidLine: "Skaner rozpoznał twoje znalezisko!" },
+  heatmap_quiz: { emoji: "🔥", label: "Pytanie o mapę ciepła", kidLine: "Zgadnij, co pokażą kolory!" },
   gradcam_result: { emoji: "🔥", label: "Mapa ciepła", kidLine: "Wyjaśnienie decyzji Skanera w praktyce!" },
   activation_grid: { emoji: "🧠", label: "Aktywacja neuronów", kidLine: "Skaner zaczyna przetwarzać informacje!" },
   gemini_result: { emoji: "✨", label: "Karta odkrywcy", kidLine: "Skaner podsumowuje informacje!" },
@@ -76,6 +84,11 @@ export const scienceFacts: Partial<Record<ScanStage, { emoji: string; title: str
     title: "Obiekt przechwycony",
     body: "Aby poddać znaleziony przedmiot analizie, wybierz model skanera oraz kliknij przycisk \"Uruchom Skaner AI\"",
   },
+  prediction: {
+    emoji: "🤖",
+    title: "Twoja hipoteza",
+    body: "Twoja odpowiedź zostaje tylko w zabawie. AI nadal samodzielnie analizuje zdjęcie i niczego nie podpowiadamy modelowi.",
+  },
   scanning: {
     emoji: "🔎",
     title: "Mapa cech",
@@ -90,6 +103,11 @@ export const scienceFacts: Partial<Record<ScanStage, { emoji: string; title: str
     emoji: "🟩",
     title: "Rozpoznanie kształtów",
     body: "Sztuczna Inteligencja błyskawicznie przeszukuje miliony wzorców, by dopasować kształt do znanych jej przedmiotów!",
+  },
+  heatmap_quiz: {
+    emoji: "🔥",
+    title: "Mapa uwagi",
+    body: "Mapa ciepła pokazuje fragmenty obrazu, które były ważne dla decyzji AI.",
   },
   gradcam_result: {
     emoji: "🔥",

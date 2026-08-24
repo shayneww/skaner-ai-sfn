@@ -134,7 +134,9 @@ export const getScreenMode = (hasStarted: boolean, processStage: ScanStage): Scr
   if (!hasStarted) return "start";
   if (processStage === "scanning") return "scanning";
   if (
+    processStage === "prediction" ||
     processStage === "yolo_result" ||
+    processStage === "heatmap_quiz" ||
     processStage === "gradcam_result" ||
     processStage === "activation_grid" ||
     processStage === "gemini_result"
@@ -150,8 +152,10 @@ export const getMissionStepIndex = (screenMode: ScreenMode, processStage?: ScanS
   if (screenMode === "start" || screenMode === "prepare") return -1;
   if (screenMode === "scanning") return 0;
   if (screenMode === "analysis") {
+    if (processStage === "prediction") return 0;
     if (processStage === "activation_grid") return 1;
     if (processStage === "yolo_result") return 2;
+    if (processStage === "heatmap_quiz") return 3;
     if (processStage === "gradcam_result") return 3;
     if (processStage === "gemini_result") return 4;
     return 1;
