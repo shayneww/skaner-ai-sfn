@@ -16,7 +16,7 @@
   --red: #ff7d9a;
   --font-display: "Fredoka", "Segoe UI", sans-serif;
   --font-body: "Nunito", "Segoe UI", sans-serif;
-  --stage-max: 1760px;
+  --stage-max: 100%;
   --panel-radius: 28px;
 }
 
@@ -156,7 +156,7 @@ h3,
 }
 
 .stage-copy {
-  max-width: 640px;
+  max-width: 100%;
   margin: 16px 0 0;
   color: var(--muted);
   font-size: 1.25rem;
@@ -761,7 +761,7 @@ h3,
 
 .stage-grid {
   display: grid;
-  grid-template-columns: minmax(380px, 0.8fr) minmax(480px, 1.2fr);
+  grid-template-columns: minmax(440px, 1fr) minmax(520px, 1.4fr);
   gap: 24px;
   flex: 1;
   min-height: 0;
@@ -893,7 +893,7 @@ h3,
   flex-direction: column;
   gap: 16px;
   margin-top: 20px;
-  max-width: 480px;
+  max-width: 100%;
 }
 
 .scanner-controls label {
@@ -1233,7 +1233,7 @@ h3,
   flex-direction: column;
   gap: 14px;
   margin-top: 16px;
-  max-width: 480px;
+  max-width: 100%;
 }
 
 .result-card,
@@ -1450,7 +1450,7 @@ h3,
   overflow-x: hidden;
   width: 100%;
   max-height: 85vh;
-  max-width: 560px;
+  max-width: 100%;
   border-radius: 24px;
   padding: 36px 40px;
   border: 2px solid transparent;
@@ -2100,4 +2100,16 @@ h3,
 @keyframes floatLogo {
   0% { transform: translateY(0px); opacity: 0.8; }
   100% { transform: translateY(-10px); opacity: 1; }
+}
+
+.card-countdown {
+  margin-top: 16px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }

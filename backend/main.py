@@ -80,7 +80,7 @@ async def detect(
 
         # 2. Jeśli Gemini nie działa, używamy lokalnego Qwena
         try:
-            artifact = (generate_artifact_card_ollama(first_label))
+            artifact = generate_artifact_card_ollama(first_label, image_bytes)
 
             if (not artifact or "name" not in artifact):
                 raise ValueError("Ollama zwróciła niepełną odpowiedź")

@@ -290,6 +290,7 @@ export default function Scanner() {
   const [selectedModel, setSelectedModel] = useState("yolov8");
   const [author, setAuthor] = useState("Odkrywca");
   const [leaderboardPosition, setLeaderboardPosition] = useState<number | null>(null);
+  const [cardCountdown, setCardCountdown] = useState<number | null>(null);
   const [stageFlashKey, setStageFlashKey] = useState(0);
   const [titlePopKey, setTitlePopKey] = useState(0);
   const [predictionInput, setPredictionInput] = useState("");
@@ -527,6 +528,26 @@ export default function Scanner() {
     fetchServerStatus();
   }, []);
 
+  // Countdown timer for card result
+  useEffect(() => {
+    if (processStage === "card_result") {
+      const totalSeconds = Math.floor(scanStageDurationsMs.cardReveal / 1000);
+      setCardCountdown(totalSeconds);
+      const interval = setInterval(() => {
+        setCardCountdown(prev => {
+          if (prev === null || prev <= 1) {
+            clearInterval(interval);
+            return null;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(interval);
+    } else {
+      setCardCountdown(null);
+    }
+  }, [processStage]);
+
   useEffect(() => {
     if (!hasStarted) return;
 
@@ -619,6 +640,7 @@ export default function Scanner() {
   const resetScannerFlow = useCallback(() => {
     resetEducationState();
     setLeaderboardPosition(null);
+    setCardCountdown(null);
     setCapturedImage(null);
     setResult(null);
     setImageMetrics({ scaleX: 1, scaleY: 1, offsetX: 0, offsetY: 0 });
@@ -742,12 +764,25 @@ export default function Scanner() {
         bumpStageTransition("card_result");
         setStageDetail(stageMessages.card_result);
         
-        confetti({
-          particleCount: 150,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: ['#ffd700', '#ff8c00', '#ff0080', '#00ff00', '#00ffff']
-        });
+        // Scaled confetti by rarity
+        const rarityLower = (data.artifact.rarity || '').toLowerCase();
+        const isLegendary = rarityLower.includes('legend') || rarityLower.includes('mitycz');
+        const isEpic = rarityLower.includes('epi') || rarityLower.includes('bardzo rzadk');
+        const isRare = rarityLower.includes('rzadk');
+        
+        if (isLegendary) {
+          // Legendary: massive multi-burst
+          confetti({ particleCount: 200, spread: 120, origin: { y: 0.5 }, colors: ['#ffd700', '#ff8c00', '#ffea00'] });
+          setTimeout(() => confetti({ particleCount: 150, angle: 60, spread: 80, origin: { x: 0, y: 0.6 }, colors: ['#ffd700', '#ff8c00'] }), 300);
+          setTimeout(() => confetti({ particleCount: 150, angle: 120, spread: 80, origin: { x: 1, y: 0.6 }, colors: ['#ffd700', '#ff8c00'] }), 600);
+        } else if (isEpic) {
+          confetti({ particleCount: 180, spread: 90, origin: { y: 0.6 }, colors: ['#a855f7', '#7c3aed', '#ffd700', '#ff0080'] });
+          setTimeout(() => confetti({ particleCount: 100, spread: 100, origin: { y: 0.5 }, colors: ['#a855f7', '#ffd700'] }), 400);
+        } else if (isRare) {
+          confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 }, colors: ['#3b82f6', '#60a5fa', '#00ffff', '#ffd700'] });
+        } else {
+          confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 }, colors: ['#ffd700', '#ff8c00', '#ff0080', '#00ff00', '#00ffff'] });
+        }
         await wait(scanStageDurationsMs.cardReveal);
 
         await submitLeaderboardEntry(data.artifact, targetImage, authorRef.current);
@@ -861,7 +896,7 @@ export default function Scanner() {
               setTimeout(() => {
                 isPausedRef.current = false;
                 previousFrameRef.current = null;
-              }, 120000);
+              }, 180000);
             }
           } else if (!capturedImageRef.current && !resultRef.current) {
             setProcessStage("waiting");
@@ -1134,6 +1169,12 @@ export default function Scanner() {
                         Skanuj kolejny skarb!
                       </button>
                     </div>
+                  )}
+
+                  {cardCountdown !== null && (
+                    <p className="card-countdown">
+                      ⏱️ Następny skan za {Math.floor(cardCountdown / 60)}:{String(cardCountdown % 60).padStart(2, '0')}
+                    </p>
                   )}
                 </article>
               )}
