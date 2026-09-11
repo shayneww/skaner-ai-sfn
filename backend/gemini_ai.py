@@ -8,7 +8,7 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-def generate_artifact_card(label: str):
+def generate_artifact_card(label: str, user_guess: str = None):
     prompt = f"""
     Jesteś systemem gry sci-fi dla dzieci, który skanuje przedmioty codziennego użytku wykryte przez system AI i zamienia je w kosmiczne artefakty do galaktycznej encyklopedii. 
     Obiekty są kładzione na małym, biurkowym skanerze.

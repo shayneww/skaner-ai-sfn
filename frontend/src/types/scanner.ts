@@ -27,6 +27,7 @@ export type ArtifactCard = {
   power?: string;
   xp?: number;
   description?: string;
+  bonus_xp?: number;
   error?: string;
 };
 

@@ -8,7 +8,7 @@ OLLAMA_URL = "http://localhost:11434/api/chat"
 OLLAMA_MODEL = "gemma3:4b"
 
 
-def generate_artifact_card_ollama(label: str, image_bytes: bytes = None):
+def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_guess: str = None):
     """
     Generuje Kartę Odkrywcy na podstawie etykiety obiektu
     zwróconej wcześniej przez YOLO.
@@ -58,6 +58,14 @@ Legendarny:
   na małym biurkowym skanerze,
 - XP: 350-500.
 
+
+BONUS XP:
+Użytkownik spróbował zgadnąć, co to za przedmiot. Jego odpowiedź to: {user_guess}
+Dodaj nowe pole do JSONa: "bonus_xp".
+Jeśli użytkownik odgadł perfekcyjnie, przyznaj "bonus_xp": 100.
+Jeśli był blisko (np. odgadł kategorię, materiał, przeznaczenie), przyznaj "bonus_xp": 50.
+Jeśli zupełnie nie trafił (lub nie podał nic sensownego), przyznaj "bonus_xp": 0.
+Brak odpowiedzi usera (None) = "bonus_xp": 0.
 
 ZASADY GENEROWANIA KARTY:
 
@@ -131,6 +139,7 @@ Zwróć DOKŁADNIE taki format:
     "rarity": "",
     "power": "",
     "xp": 0,
+    "bonus_xp": 0,
     "description": ""
 }}
 """
@@ -158,7 +167,7 @@ Zwróć DOKŁADNIE taki format:
             "stream": False,
             "format": "json",
             "options": {
-                "temperature": 0.3
+                "temperature": 0.2
             }
         },
         timeout=120
@@ -186,7 +195,8 @@ Zwróć DOKŁADNIE taki format:
         "rarity",
         "power",
         "xp",
-        "description"
+        "description",
+        "bonus_xp"
     }
 
     if set(card.keys()) != required_keys:

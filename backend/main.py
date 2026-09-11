@@ -1,5 +1,5 @@
 import os
-from fastapi import FastAPI, UploadFile, File, Response
+from fastapi import FastAPI, UploadFile, File, Form, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
@@ -49,8 +49,8 @@ async def get_server_status():
 @app.post("/api/detect")
 async def detect(
     file: UploadFile = File(...),
-    model_name: str = "yolov8"
-):
+    model_name: str = "yolov8",
+    user_guess: str = Form(None)):
     image_bytes = await file.read()
 
     detections = detect_objects_from_bytes(image_bytes, model_name)
@@ -67,7 +67,7 @@ async def detect(
     try:
         print(f"[LLM] Próba Gemini dla obiektu: {first_label}")
 
-        artifact = generate_artifact_card(first_label)
+        artifact = generate_artifact_card(first_label, user_guess)
 
         if not artifact or "error" in artifact or "name" not in artifact:
             raise ValueError("Gemini zwróciło niepełną lub błędną odpowiedź")
@@ -80,7 +80,7 @@ async def detect(
 
         # 2. Jeśli Gemini nie działa, używamy lokalnego Qwena
         try:
-            artifact = generate_artifact_card_ollama(first_label, image_bytes)
+            artifact = generate_artifact_card_ollama(first_label, image_bytes, user_guess)
 
             if (not artifact or "name" not in artifact):
                 raise ValueError("Ollama zwróciła niepełną odpowiedź")

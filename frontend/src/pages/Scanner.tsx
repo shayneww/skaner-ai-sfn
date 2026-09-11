@@ -31,18 +31,6 @@ const HEATMAP_QUIZ_FEEDBACK_MS = 1600;
 
 type PredictionCheckResult = "correct" | "incorrect" | "unknown";
 
-const acceptedPredictionAnswers: Record<string, string[]> = {
-  "cell phone": ["telefon", "smartfon", "komórka", "komorka", "telefon komórkowy", "telefon komorkowy"],
-  mouse: ["mysz", "myszka", "myszka komputerowa"],
-  remote: ["pilot", "pilot do telewizora", "pilot tv"],
-  bottle: ["butelka"],
-  cup: ["kubek", "filiżanka", "filizanka"],
-  keyboard: ["klawiatura"],
-  laptop: ["laptop", "komputer", "komputer przenośny", "komputer przenosny"],
-  book: ["książka", "ksiazka"],
-  clock: ["zegar", "zegarek"],
-  scissors: ["nożyczki", "nozyczki"],
-};
 
 const heatmapQuizOptions = [
   { id: "important-areas", label: "👀 Miejsca, które były ważne dla decyzji AI" },
@@ -51,29 +39,9 @@ const heatmapQuizOptions = [
   { id: "xp-points", label: "⭐ Ile punktów XP dostaniesz" },
 ] as const;
 
-const normalizeQuizText = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[_-]+/g, " ")
-    .trim()
-    .replace(/\s+/g, " ");
 
-const getPrimaryDetectionLabel = (scanResult: ScanResult) => scanResult.detections?.[0]?.label;
 
-const checkPredictionAnswer = (answer: string, scanResult: ScanResult): PredictionCheckResult => {
-  const label = getPrimaryDetectionLabel(scanResult);
-  if (!label) return "unknown";
 
-  const acceptedAnswers = acceptedPredictionAnswers[normalizeQuizText(label)];
-  if (!acceptedAnswers) return "unknown";
-
-  const normalizedAnswer = normalizeQuizText(answer);
-  return acceptedAnswers.some((acceptedAnswer) => normalizeQuizText(acceptedAnswer) === normalizedAnswer)
-    ? "correct"
-    : "incorrect";
-};
 
 const getArtifactXp = (artifact: ArtifactCard) => artifact.xp ?? 5;
 
@@ -291,6 +259,7 @@ export default function Scanner() {
   const [author, setAuthor] = useState("Odkrywca");
   const [leaderboardPosition, setLeaderboardPosition] = useState<number | null>(null);
   const [cardCountdown, setCardCountdown] = useState<number | null>(null);
+  const [shuffledHeatmapOptions, setShuffledHeatmapOptions] = useState([...heatmapQuizOptions]);
   const [stageFlashKey, setStageFlashKey] = useState(0);
   const [titlePopKey, setTitlePopKey] = useState(0);
   const [predictionInput, setPredictionInput] = useState("");
@@ -377,6 +346,7 @@ export default function Scanner() {
     setHeatmapQuizResult(null);
     setHeatmapQuizFeedback("");
     setHeatmapQuizSubmitted(false);
+    setShuffledHeatmapOptions([...heatmapQuizOptions].sort(() => Math.random() - 0.5));
     setBonusXp(0);
     predictionSubmittedRef.current = false;
     predictionScoredRef.current = false;
@@ -417,26 +387,21 @@ export default function Scanner() {
     predictionResolverRef.current = null;
   }, [predictionInput]);
 
-  const scorePredictionAnswer = useCallback((answer: string, scanResult: ScanResult) => {
+  const scorePredictionAnswer = useCallback((scanResult: ScanResult) => {
     if (predictionScoredRef.current) return;
     predictionScoredRef.current = true;
 
-    const checkResult = checkPredictionAnswer(answer, scanResult);
-    setPredictionResult(checkResult);
-
-    if (checkResult === "correct") {
-      addEducationBonus();
-      setPredictionFeedback("🎉 Super! AI też to zobaczyło! +25 XP");
-      return;
+    const bonus = scanResult.artifact?.bonus_xp || 0;
+    if (bonus > 0) {
+      bonusXpRef.current += bonus;
+      setBonusXp(bonusXpRef.current);
+      setPredictionResult("correct");
+      setPredictionFeedback(`🚀 Niesamowite! AI przyznało Ci dodatkowe +${bonus} XP za Twój strzał!`);
+    } else {
+      setPredictionResult("incorrect");
+      setPredictionFeedback("👀 Zobaczmy, co odkryło AI!");
     }
-
-    if (checkResult === "incorrect") {
-      setPredictionFeedback("🤖 AI zobaczyło coś innego!");
-      return;
-    }
-
-    setPredictionFeedback("✨ Zobaczmy, co odkryło AI!");
-  }, [addEducationBonus]);
+  }, []);
 
   const waitForHeatmapQuizAnswer = useCallback(() => {
     setIsStageActive(true);
@@ -444,6 +409,7 @@ export default function Scanner() {
     setHeatmapQuizResult(null);
     setHeatmapQuizFeedback("");
     setHeatmapQuizSubmitted(false);
+    setShuffledHeatmapOptions([...heatmapQuizOptions].sort(() => Math.random() - 0.5));
     setProcessStage("heatmap_quiz");
     setStageDetail("Kolorowa mapa pokaże, na co patrzyła AI podczas decyzji.");
     bumpStageTransition("heatmap_quiz");
@@ -709,9 +675,14 @@ export default function Scanner() {
     };
 
     try {
+      const submittedPrediction = await waitForPredictionAnswer();
+
       const blob = await fetch(targetImage).then((res) => res.blob());
       const formData = new FormData();
       formData.append("file", blob, "capture.jpg");
+      if (submittedPrediction) {
+        formData.append("user_guess", submittedPrediction);
+      }
 
       const apiPromise = fetch(
         `http://localhost:8000/api/detect?model_name=${selectedModelRef.current}`,
@@ -722,8 +693,6 @@ export default function Scanner() {
           (data) => ({ data, error: null }),
           (error: unknown) => ({ data: null, error })
         );
-
-      const submittedPrediction = await waitForPredictionAnswer();
 
       setIsStageActive(false);
       setProcessStage("scanning");
@@ -738,7 +707,7 @@ export default function Scanner() {
       const data = apiResult.data;
       if (!data) throw new Error("Brak wyniku skanowania.");
       setResult(data);
-      scorePredictionAnswer(submittedPrediction, data);
+      scorePredictionAnswer(data);
 
       await transition("activation_grid", "Jak Sztuczna Inteligencja myśli? 💡", scanStageDurationsMs.activationGrid);
       await transition("yolo_result", "Jak Sztuczna Inteligencja rozpoznaje twoje znalezisko?", scanStageDurationsMs.yoloResult);
@@ -1081,7 +1050,7 @@ export default function Scanner() {
                     <div className="education-interaction-card heatmap-quiz-card">
                       <div className="education-orbit-icon" aria-hidden="true">🔥</div>
                       <div className="heatmap-quiz-options" role="group" aria-label="Pytanie o mapę cieplną AI">
-                        {heatmapQuizOptions.map((option) => {
+                        {shuffledHeatmapOptions.map((option) => {
                           const isSelected = selectedHeatmapAnswer === option.id;
                           const isCorrectAnswer = option.id === "important-areas";
                           const optionClass = [
