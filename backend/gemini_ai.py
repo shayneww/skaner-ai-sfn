@@ -6,9 +6,11 @@ from pathlib import Path
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY")) if os.getenv("GEMINI_API_KEY") else None
 
 def generate_artifact_card(label: str):
+    if client is None:
+        raise ValueError("Brak GEMINI_API_KEY; użyj lokalnego modelu Ollama.")
     prompt = f"""
     Jesteś systemem gry sci-fi dla dzieci, który skanuje przedmioty codziennego użytku wykryte przez system AI i zamienia je w kosmiczne artefakty do galaktycznej encyklopedii. 
     Obiekty są kładzione na małym, biurkowym skanerze.

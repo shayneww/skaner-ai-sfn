@@ -16,6 +16,7 @@ import {
 } from "../constants/scanner";
 
 import { speak } from "../utils/tts";
+import { ScienceIllustration } from "../components/ScienceIllustration";
 
 import {
   wait,
@@ -110,9 +111,12 @@ function StageFlashBanner({ stage, flashKey }: { stage: ScanStage; flashKey: num
 
   return (
     <div key={flashKey} className="stage-flash-banner" aria-hidden="true">
-      <span className="stage-flash-emoji">{meta.emoji}</span>
-      <span className="stage-flash-label">{meta.label}</span>
-      <p className="stage-flash-kid">{meta.kidLine}</p>
+      <div className="science-transition-panel">
+        <p className="stage-flash-label">{meta.emoji} {meta.label}</p>
+        <ScienceIllustration stage={stage} />
+        <p className="stage-flash-kid">{meta.kidLine}</p>
+        <span className="science-transition-track" />
+      </div>
     </div>
   );
 }
@@ -122,7 +126,7 @@ function ActivationGridOverlay() {
     <div className="activation-overlay scientific-mode">
       <div className="scientific-header">
         <p className="kicker">Głęboka Sieć Neuronowa</p>
-        <p className="sub">Przetwarzanie macierzy: [1, 3, 224, 224] → 🚀</p>
+        <p className="sub">Proste cechy → kolejne warstwy → rozpoznanie</p>
       </div>
       
       <svg className="neural-svg" viewBox="0 0 500 240" preserveAspectRatio="xMidYMid meet">
@@ -153,8 +157,8 @@ function ActivationGridOverlay() {
       </svg>
       
       <div className="matrix-rain">
-        <p>Wagi: W¹=[8x5], W²=[6x8], W³=[3x6]</p>
-        <p>Aktywacja: ReLU(x) = max(0, x) | Softmax</p>
+        <p>Każdy punkt to neuron, a linie pokazują połączenia.</p>
+        <p>To uproszczony schemat sieci, nie podgląd obliczeń modelu.</p>
       </div>
     </div>
   );
@@ -486,7 +490,7 @@ export default function Scanner() {
 
     try {
       const totalXp = getArtifactXp(artifact) + bonusXpRef.current;
-      const leaderboardResponse = await fetch("http://localhost:8000/api/leaderboard/add", {
+      const leaderboardResponse = await fetch("/api/leaderboard/add", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -515,7 +519,7 @@ export default function Scanner() {
   useEffect(() => {
     const fetchServerStatus = async () => {
       try {
-        const response = await fetch("http://localhost:8000/api/status");
+        const response = await fetch("/api/status");
         const jsonRes = await response.json();
         setServerStatus(jsonRes.status);
         setServerOk(true);
@@ -692,7 +696,7 @@ export default function Scanner() {
       formData.append("file", blob, "capture.jpg");
 
       const apiPromise = fetch(
-        `http://localhost:8000/api/detect?model_name=${selectedModelRef.current}`,
+        `/api/detect?model_name=${selectedModelRef.current}`,
         { method: "POST", body: formData }
       )
         .then((res) => res.json() as Promise<ScanResult>)
@@ -898,6 +902,12 @@ export default function Scanner() {
             <p className="cosmic-kicker">Skaner AI · Festiwal Nauki</p>
             <h1>Kosmiczna misja małych odkrywców</h1>
             <p className="stage-copy">{stageCopy.start}</p>
+            <ScienceIllustration stage="scanning" compact />
+            <div className="mission-preview" aria-label="Plan misji">
+              <span>01 · Zrób obserwację</span>
+              <span>02 · Poznaj AI</span>
+              <span>03 · Odkryj artefakt</span>
+            </div>
             <div className="start-actions">
               <button type="button" onClick={startMission} className="primary-button giant-button">
                 Start misji
@@ -913,6 +923,7 @@ export default function Scanner() {
               {missionSteps.map((step, index) => (
                 <div
                   key={step.label}
+                  aria-current={index === missionStepIndex ? "step" : undefined}
                   className={`mission-dot ${index === missionStepIndex ? "is-active" : ""} ${
                     index < missionStepIndex ? "is-done" : ""
                   }`}
@@ -941,6 +952,7 @@ export default function Scanner() {
                   )}
                   
                   {processStage !== "idle" && <UnifiedTip stage={processStage} detail={stageDetail} hasCapturedImage={!!capturedImage} />}
+                  <ScienceIllustration stage={processStage} compact />
 
                   {processStage === "scanning" && (
                     <div className="feature-map-panel is-in-panel">

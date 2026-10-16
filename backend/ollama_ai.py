@@ -1,10 +1,11 @@
 import json
+import os
 import requests
 
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
 #OLLAMA_MODEL = "qwen3:4b"
-OLLAMA_MODEL = "gemma3:4b"
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma3:4b")
 
 
 def generate_artifact_card_ollama(label: str):

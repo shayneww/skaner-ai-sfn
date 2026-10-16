@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!*.py
+!yolov8n.pt
+!yolo11n.pt
+!yolov8m.pt

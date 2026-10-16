@@ -5,8 +5,9 @@ import base64
 from datetime import datetime
 from pydantic import BaseModel
 
-DB_FILE = "leaderboard.json"
-IMG_DIR = "static/images"
+DATA_DIR = os.getenv("DATA_DIR", ".")
+DB_FILE = os.path.join(DATA_DIR, "leaderboard.json")
+IMG_DIR = os.path.join(DATA_DIR, "static", "images")
 
 class LeaderboardEntry(BaseModel):
     artifact_name: str
@@ -18,6 +19,7 @@ class LeaderboardEntry(BaseModel):
     raw_image_base64: str
 
 def init_db():
+    os.makedirs(IMG_DIR, exist_ok=True)
     if not os.path.exists(DB_FILE):
         with open(DB_FILE, "w", encoding="utf-8") as file:
             json.dump({"entries": []}, file)
@@ -58,7 +60,7 @@ def add_entry(entry: LeaderboardEntry):
         "xp": entry.xp,
         "description": entry.description,
         "author": entry.author,
-        "image_url": f"http://localhost:8000/static/images/{image_filename}"
+        "image_url": f"/static/images/{image_filename}"
     }
     
     db["entries"].insert(0, new_entry)

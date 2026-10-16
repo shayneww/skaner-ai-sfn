@@ -36,7 +36,7 @@ export default function Ranking() {
   useEffect(() => {
     const fetchRanking = async () => {
       try {
-        const response = await fetch("http://localhost:8000/api/leaderboard");
+        const response = await fetch("/api/leaderboard");
         if (response.ok) {
           const data = (await response.json()) as LeaderboardResponse;
           setArtifacts(data.recent_artifacts ?? []);

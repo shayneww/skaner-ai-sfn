@@ -468,9 +468,9 @@ h3,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  background: rgba(8, 18, 55, 0.7);
-  backdrop-filter: blur(8px);
+  padding: 32px;
+  background: rgba(3, 7, 26, 0.88);
+  backdrop-filter: blur(12px);
   animation: flashInOut 4.2s ease forwards;
   pointer-events: none;
 }
@@ -483,6 +483,7 @@ h3,
 }
 
 .stage-flash-label {
+  margin: 0;
   color: var(--moon);
   font-family: var(--font-display);
   font-size: 1.5rem;
@@ -497,6 +498,161 @@ h3,
   font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 600;
+}
+
+.science-transition-panel {
+  width: min(920px, 80vw);
+  padding: clamp(24px, 3vw, 52px);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 32px;
+  background: radial-gradient(ellipse at top, rgba(60, 104, 162, .24), transparent 70%), var(--space);
+  box-shadow: 0 24px 100px #0008, 0 0 80px #8bf4ff14;
+  text-align: center;
+}
+
+.science-illustration {
+  margin: 20px 0;
+  color: var(--moon);
+}
+
+.science-illustration svg {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+}
+
+.science-illustration text {
+  fill: var(--muted);
+  text-anchor: middle;
+  font-size: 12px;
+  font-family: var(--font-body);
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.science-illustration figcaption {
+  display: grid;
+  gap: 10px;
+  max-width: 650px;
+  margin: 8px auto 0;
+}
+
+.science-illustration figcaption strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 2.3vw, 2.2rem);
+  line-height: 1.2;
+}
+
+.science-illustration figcaption span {
+  color: var(--muted);
+  font-size: clamp(1rem, 1.3vw, 1.3rem);
+  line-height: 1.55;
+}
+
+.science-illustration.is-compact {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.science-illustration.is-compact svg {
+  max-height: 160px;
+}
+
+.science-illustration.is-compact figcaption strong {
+  font-size: 1.15rem;
+}
+
+.science-illustration.is-compact figcaption span {
+  font-size: 1rem;
+}
+
+.science-transition-track {
+  display: block;
+  height: 3px;
+  margin-top: 24px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--moon), var(--pink), var(--star));
+  transform-origin: left;
+  animation: scienceTrack 4.2s linear forwards;
+}
+
+.stage-flash-banner .science-illustration svg {
+  animation: scienceReveal 650ms ease-out both;
+  transform-origin: center;
+}
+
+.stage-flash-banner .science-stars {
+  animation: sciencePulse 1.8s ease-in-out infinite alternate;
+}
+
+.stage-flash-banner .science-pixel {
+  animation: sciencePixelWake 1.8s ease-in-out infinite alternate;
+}
+
+.stage-flash-banner .science-signal {
+  stroke-dasharray: 12 8;
+  animation: scienceSignalFlow 1.2s linear infinite;
+}
+
+.stage-flash-banner .science-hypothesis-art > circle:first-child,
+.stage-flash-banner .science-detection-frame,
+.stage-flash-banner .science-heat-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: scienceFocus 1.8s ease-in-out infinite alternate;
+}
+
+.stage-flash-banner .science-story-ink {
+  stroke-dasharray: 1;
+  animation: scienceWrite 2.4s ease-in-out infinite;
+}
+
+@keyframes scienceReveal {
+  from { opacity: 0; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes sciencePixelWake {
+  from { fill-opacity: .25; }
+  to { fill-opacity: 1; }
+}
+
+@keyframes scienceSignalFlow {
+  to { stroke-dashoffset: -40; }
+}
+
+@keyframes scienceFocus {
+  from { transform: scale(.96); }
+  to { transform: scale(1.04); }
+}
+
+@keyframes scienceWrite {
+  0% { stroke-dashoffset: 1; }
+  65%, 100% { stroke-dashoffset: 0; }
+}
+
+.science-neuron, .science-heat {
+  animation: sciencePulse 2.4s ease-in-out infinite alternate;
+}
+
+.science-scan-window {
+  animation: scienceScan 3s ease-in-out infinite alternate;
+}
+
+@keyframes scienceTrack {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes sciencePulse {
+  from { opacity: .45; }
+  to { opacity: 1; }
+}
+
+@keyframes scienceScan {
+  to { transform: translate(35px, 35px); }
 }
 
 /* ── Activation grid overlay ── */
@@ -2067,7 +2223,102 @@ h3,
   50% { box-shadow: 0 0 0 1px rgba(2, 12, 34, 0.78), 0 0 32px rgba(118, 255, 200, 0.6); }
 }
 
+.start-content {
+  width: min(1160px, 100%);
+  max-width: 1160px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 48px 64px 36px;
+  background: radial-gradient(ellipse at top right, #8bf4ff12, transparent 60%), var(--panel-strong);
+}
+
+.start-content .stage-copy {
+  margin-inline: auto;
+  max-width: 780px;
+}
+
+.start-content h1 {
+  max-width: 1100px;
+  margin: 20px auto 0;
+  color: var(--text);
+  font-size: clamp(3rem, 3.5vw, 5rem);
+  line-height: 1.08;
+  text-wrap: balance;
+  text-shadow: 0 0 36px #8bf4ff24;
+}
+
+.start-content .science-illustration {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.mission-preview {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  color: var(--muted);
+  font-size: .95rem;
+  font-weight: 800;
+}
+
+.stage-panel {
+  justify-content: safe center;
+  padding-top: 56px;
+}
+
+.stage-panel h1.is-transitioning {
+  font-size: clamp(2rem, 2.6vw, 3.4rem);
+  text-wrap: balance;
+}
+
+.primary-button:focus-visible,
+.secondary-button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--star);
+  outline-offset: 5px;
+}
+
+@media (min-width: 1600px) {
+  :root { --stage-max: 2200px; }
+  .mission-stage { padding-inline: clamp(32px, 3vw, 80px); gap: 8px; }
+  .stage-grid { grid-template-columns: minmax(520px, .9fr) minmax(600px, 1.1fr); gap: 36px; }
+  .stage-panel { padding: 64px 40px 28px; }
+  .stage-panel .stage-copy { max-width: 780px; font-size: clamp(1.15rem, 1.2vw, 1.55rem); }
+  .science-illustration.is-compact svg { max-height: 210px; }
+  .science-transition-panel { width: min(1100px, 72vw); }
+  .science-transition-panel svg { max-height: 380px; }
+  .mission-dot-label { font-size: 1.1rem; }
+}
+
+@media (min-width: 2200px) and (min-height: 1100px) {
+  :root { --stage-max: 2800px; }
+  .stage-grid { gap: 48px; }
+  .stage-panel { padding: 72px 56px 40px; }
+  .stage-panel h1.is-transitioning { font-size: 3.6rem; }
+  .science-illustration.is-compact svg { max-height: 280px; }
+  .science-illustration.is-compact figcaption strong { font-size: 1.5rem; }
+  .science-illustration.is-compact figcaption span { font-size: 1.25rem; }
+  .start-content { width: 1440px; max-width: 1440px; padding: 64px 96px; }
+  .start-content .science-illustration { max-width: 900px; }
+  .start-content .science-illustration svg { max-height: 240px; }
+}
+
+@media (max-height: 850px) and (min-width: 1100px) {
+  .start-stage { padding: 20px 40px; }
+  .start-content { padding: 44px 48px 24px; }
+  .start-content .science-illustration svg { max-height: 115px; }
+  .start-actions { margin-top: 20px; }
+  .stage-panel .science-illustration.is-compact svg { max-height: 110px; }
+  .science-transition-panel svg { max-height: 200px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .stage-flash-banner .science-illustration,
+  .stage-flash-banner .science-illustration * {
+    animation: none !important;
+  }
   *,
   *::before,
   *::after {
