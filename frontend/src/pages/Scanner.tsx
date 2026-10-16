@@ -17,6 +17,7 @@ import {
 
 import { speak } from "../utils/tts";
 import { ScienceIllustration } from "../components/ScienceIllustration";
+import { ScienceChallenge, type ChallengeStage } from "../components/ScienceChallenge";
 
 import {
   wait,
@@ -306,6 +307,9 @@ export default function Scanner() {
   const [heatmapQuizFeedback, setHeatmapQuizFeedback] = useState("");
   const [heatmapQuizSubmitted, setHeatmapQuizSubmitted] = useState(false);
   const [bonusXp, setBonusXp] = useState(0);
+  const [activeChallenge, setActiveChallenge] = useState<ChallengeStage | null>(null);
+  const challengeResolverRef = useRef<((correct: boolean) => void) | null>(null);
+  const challengeScoredRef = useRef(new Set<ChallengeStage>());
 
   const selectedModelRef = useRef("yolov8");
   const streamRef = useRef<MediaStream | null>(null);
@@ -381,6 +385,9 @@ export default function Scanner() {
     setHeatmapQuizFeedback("");
     setHeatmapQuizSubmitted(false);
     setBonusXp(0);
+    setActiveChallenge(null);
+    challengeResolverRef.current = null;
+    challengeScoredRef.current.clear();
     predictionSubmittedRef.current = false;
     predictionScoredRef.current = false;
     heatmapQuizScoredRef.current = false;
@@ -392,8 +399,28 @@ export default function Scanner() {
   }, [clearHeatmapQuizTimeout]);
 
   const addEducationBonus = useCallback(() => {
-    bonusXpRef.current = Math.min(EDUCATION_BONUS_XP * 2, bonusXpRef.current + EDUCATION_BONUS_XP);
+    bonusXpRef.current = Math.min(EDUCATION_BONUS_XP * 7, bonusXpRef.current + EDUCATION_BONUS_XP);
     setBonusXp(bonusXpRef.current);
+  }, []);
+
+  const waitForScienceChallenge = useCallback((stage: ChallengeStage) => {
+    setActiveChallenge(stage);
+    return new Promise<void>((resolve) => {
+      challengeResolverRef.current = (correct) => {
+        if (correct && !challengeScoredRef.current.has(stage)) {
+          challengeScoredRef.current.add(stage);
+          addEducationBonus();
+        }
+        setActiveChallenge(null);
+        resolve();
+      };
+    });
+  }, [addEducationBonus]);
+
+  const completeScienceChallenge = useCallback((correct: boolean) => {
+    const resolve = challengeResolverRef.current;
+    challengeResolverRef.current = null;
+    resolve?.(correct);
   }, []);
 
   const waitForPredictionAnswer = useCallback(() => {
@@ -680,14 +707,20 @@ export default function Scanner() {
     isScanningRef.current = true;
     resetEducationState();
 
-    const transition = async (stage: ScanStage, detail: string, durationMs: number) => {
+    const transition = async (stage: ScanStage, detail: string, durationMs: number, withComparison = false) => {
       setIsStageActive(false);
       setProcessStage(stage);
       setStageDetail(detail);
       bumpStageTransition(stage);
       await wait(3200);
       setIsStageActive(true);
-      await wait(durationMs);
+      if (stage === "activation_grid" || stage === "gemini_result" || stage === "yolo_result") {
+        await waitForScienceChallenge(stage);
+      } else if (stage === "gradcam_result" && withComparison) {
+        await waitForScienceChallenge(stage);
+      } else {
+        await wait(durationMs);
+      }
     };
 
     try {
@@ -715,7 +748,7 @@ export default function Scanner() {
       await wait(3200);
       setIsStageActive(true);
 
-      const [apiResult] = await Promise.all([apiPromise, wait(scanStageDurationsMs.scanning)]);
+      const [apiResult] = await Promise.all([apiPromise, waitForScienceChallenge("scanning")]);
       if (apiResult.error) throw apiResult.error;
       const data = apiResult.data;
       if (!data) throw new Error("Brak wyniku skanowania.");
@@ -730,7 +763,8 @@ export default function Scanner() {
       await transition(
         "gradcam_result",
         data.explanation_image ? "Czym jest mapa ciepła? 🔥" : "Skaner nie mógł utworzyć mapy ciepła..",
-        gradcamDuration
+        gradcamDuration,
+        Boolean(data.explanation_image)
       );
 
       await transition("gemini_result", "Jak modele językowe generują tekst?", scanStageDurationsMs.geminiResult);
@@ -771,6 +805,7 @@ export default function Scanner() {
     scorePredictionAnswer,
     waitForHeatmapQuizAnswer,
     submitLeaderboardEntry,
+    waitForScienceChallenge,
   ]);
 
   const submitToLeaderboard = async () => {
@@ -1182,6 +1217,9 @@ export default function Scanner() {
                 stageFlashKey > 0 ? "is-stage-change" : ""
               } ${showYoloBoxes ? "has-detections" : ""} ${showCardResult ? "is-card-preview" : ""}`}
             >
+              {activeChallenge && (
+                <ScienceChallenge key={activeChallenge} stage={activeChallenge} scanResult={result} imageUrl={capturedImage} bonusXp={bonusXp} onComplete={completeScienceChallenge} />
+              )}
               <video
                 ref={videoRef}
                 autoPlay

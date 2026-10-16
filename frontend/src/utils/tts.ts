@@ -7,8 +7,11 @@ export const speak = (text: string) => {
   }
   
   const url = `/api/tts?text=${encodeURIComponent(text)}`;
-  currentAudio = new Audio(url);
-  currentAudio.play().catch(e => {
-    console.error("Nie udało się odtworzyć audio z Supertonic:", e);
+  const audio = new Audio(url);
+  currentAudio = audio;
+  audio.play().catch(error => {
+    if (currentAudio === audio && error.name !== "AbortError") {
+      console.error("Nie udało się odtworzyć audio z Supertonic:", error);
+    }
   });
 };

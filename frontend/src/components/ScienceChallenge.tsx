@@ -1,0 +1,264 @@
+import { useEffect, useRef, useState } from "react";
+import type { ScanResult, ScanStage } from "../types/scanner";
+import { translateDetectionLabel } from "../utils/scanner";
+import { speak } from "../utils/tts";
+import { CosmicGuide } from "./CosmicGuide";
+
+export type ChallengeStage = Extract<ScanStage, "scanning" | "activation_grid" | "yolo_result" | "gradcam_result" | "gemini_result">;
+
+const challenges = {
+  scanning: {
+    title: "Znajdź kosmiczną krawędź",
+    instruction: "Filtry szukają wzorów. Który obrazek ma jasną pionową linię pośrodku?",
+    explanation: "Taką prostą cechę może wykrywać filtr. Wiele cech pomaga później rozpoznawać kształty.",
+    hint: "Pionowa linia biegnie z góry na dół. Poszukaj trzech jasnych kwadratów jeden pod drugim.",
+  },
+  activation_grid: {
+    title: "Przekaż sygnał przez sieć",
+    instruction: "Uruchom warstwy po kolei: piksele → cechy → rozpoznanie. Dotknij trzech stacji!",
+    explanation: "Warstwy przetwarzają informacje kolejno. To uproszczona zabawa, a nie sterowanie prawdziwym modelem.",
+    hint: "Zacznij od pikseli. Potem sieć szuka cech, a na końcu proponuje rozpoznanie.",
+  },
+  gemini_result: {
+    title: "Fakt czy kosmiczna fantazja?",
+    instruction: "Model językowy tworzy opowieść o artefakcie. Które zdanie jest fantazją, a nie obserwacją?",
+    explanation: "Supermoce to wymyślona historia. Tekst wygenerowany przez AI nie musi być prawdziwy — warto go sprawdzać!",
+    hint: "Zastanów się, co da się zaobserwować aparatem, a co mogłoby wydarzyć się tylko w kosmicznej bajce.",
+  },
+  yolo_result: {
+    title: "Zostań kontrolerem AI",
+    instruction: "Sprawdź wynik swojego skanu. Czy wysoki wynik pewności oznacza, że model nigdy się nie myli?",
+    explanation: "Nawet wysoki wynik pewności nie gwarantuje poprawnej odpowiedzi. Porównaj rozpoznanie z przedmiotem na zdjęciu.",
+    hint: "Wyobraź sobie dwa podobne przedmioty. Model może pomylić ich kształty, nawet gdy podaje wysoki wynik.",
+  },
+  gradcam_result: {
+    title: "Odkryj dwie warstwy obrazu",
+    instruction: "Przesuń suwak do obu końców lub użyj przycisków. Porównaj swoje zdjęcie i mapę aktywacji. Co oznaczają kolory?",
+    explanation: "To wizualizacja aktywacji sieci, a nie temperatura. Pomaga badać model, ale nie daje pewnego wyjaśnienia jego decyzji.",
+    hint: "Aparat nie mierzy temperatury. Kolory zostały dodane podczas analizy obrazu przez sieć.",
+  },
+} as const;
+
+const challengeStages: ChallengeStage[] = ["scanning", "activation_grid", "yolo_result", "gradcam_result", "gemini_result"];
+
+const pixelPatterns = [
+  [0, 0, 0, 1, 1, 1, 0, 0, 0],
+  [0, 1, 0, 0, 1, 0, 0, 1, 0],
+  [1, 0, 0, 0, 1, 0, 0, 0, 1],
+];
+
+export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onComplete }: {
+  stage: ChallengeStage;
+  scanResult: ScanResult | null;
+  imageUrl: string | null;
+  bonusXp: number;
+  onComplete: (correct: boolean) => void;
+}) {
+  const [answer, setAnswer] = useState<number | null>(null);
+  const [activatedLayers, setActivatedLayers] = useState(0);
+  const [hint, setHint] = useState("");
+  const [mapOpacity, setMapOpacity] = useState(50);
+  const [seenPhoto, setSeenPhoto] = useState(false);
+  const [seenMap, setSeenMap] = useState(false);
+  const [pixelMode, setPixelMode] = useState<"choose" | "build">("choose");
+  const [drawnPixels, setDrawnPixels] = useState<boolean[]>(Array(9).fill(false));
+  const completedRef = useRef(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const challenge = challenges[stage];
+  const instruction = stage === "scanning" && pixelMode === "build"
+    ? "Zapal piksele, aby zbudować pionową linię pośrodku. Potem sprawdź swój wzór — tak odkrywamy proste cechy obrazu!"
+    : challenge.instruction;
+  const solved = stage === "activation_grid" ? activatedLayers === 3 : answer !== null;
+  const correct = stage === "activation_grid" ? solved : answer === 1;
+  const detection = scanResult?.detections?.[0];
+  const confidence = detection && Number.isFinite(detection.confidence) ? Math.round(Math.max(0, Math.min(1, detection.confidence)) * 100) : 0;
+  const compared = seenPhoto && seenMap;
+  const choiceClass = (index: number) => `challenge-option ${answer === index ? `is-selected ${correct ? "is-answer-correct" : "is-answer-retry"}` : ""}`;
+
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+    speak(instruction);
+  }, [instruction]);
+
+  useEffect(() => {
+    if (solved) {
+      speak(`${correct ? "Brawo! Zadanie wykonane." : "Spróbuj jeszcze raz. To część odkrywania."} ${correct ? challenge.explanation : challenge.hint}`);
+    }
+  }, [solved, correct, challenge.explanation, challenge.hint]);
+
+  const showHint = () => {
+    setHint(challenge.hint);
+    speak(challenge.hint);
+  };
+
+  const retry = () => {
+    setAnswer(null);
+    setHint(challenge.hint);
+    headingRef.current?.focus({ preventScroll: true });
+    speak(challenge.hint);
+  };
+
+  const compareLayers = (value: number) => {
+    setMapOpacity(value);
+    if (value <= 10) setSeenPhoto(true);
+    if (value >= 90) setSeenMap(true);
+  };
+
+  const finish = (awardBonus: boolean) => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    onComplete(awardBonus);
+  };
+
+  return (
+    <section className={`science-playground is-${stage}`} aria-labelledby={`challenge-${stage}`}>
+      <div className="science-playground-content">
+        <div className="challenge-mission-status">
+          <div className="challenge-guide-label">
+            <CosmicGuide mood={solved && correct ? "success" : hint || solved ? "hint" : "ready"} />
+            <span>Zadanie {challengeStages.indexOf(stage) + 1} z {challengeStages.length}</span>
+          </div>
+          <div className="challenge-help-controls">
+            <button type="button" onClick={() => speak(instruction)} aria-label="Odsłuchaj ponownie instrukcję" title="Odsłuchaj instrukcję">🔊</button>
+            <button type="button" onClick={showHint} aria-label="Pokaż i przeczytaj podpowiedź" title="Podpowiedź">?</button>
+          </div>
+          <span>Bonus misji: <strong>{bonusXp} XP</strong></span>
+        </div>
+        <div className="challenge-progress" aria-label="Postęp zadań naukowych">
+          {challengeStages.map((step, index) => <span key={step} className={step === stage ? "is-current" : index < challengeStages.indexOf(stage) ? "is-visited" : ""} aria-current={step === stage ? "step" : undefined} aria-label={`Zadanie ${index + 1}`} />)}
+        </div>
+        <p className="result-kicker">Twoja kolej, odkrywco · Bonus +25 XP</p>
+        <h2 ref={headingRef} tabIndex={-1} id={`challenge-${stage}`}>{challenge.title}</h2>
+        <p className="challenge-instruction">{instruction}</p>
+
+        {stage === "scanning" && (
+          <div className="pixel-laboratory">
+            <div className="pixel-mode-controls" role="group" aria-label="Sposób wykonania zadania">
+              <button type="button" disabled={solved} aria-pressed={pixelMode === "choose"} onClick={() => setPixelMode("choose")}>🔎 Znajdź wzór</button>
+              <button type="button" disabled={solved} aria-pressed={pixelMode === "build"} onClick={() => setPixelMode("build")}>✦ Zbuduj własny wzór</button>
+            </div>
+            {pixelMode === "choose" ? (
+          <div className="challenge-options pixel-options" role="group" aria-label="Wybierz wzór pikseli">
+            {pixelPatterns.map((pattern, index) => (
+              <button key={index} type="button" className={choiceClass(index)} disabled={solved} aria-pressed={answer === index} onClick={() => setAnswer(index)}>
+                <span className="challenge-pixels" aria-hidden="true">
+                  {pattern.map((pixel, cell) => <span key={cell} className={pixel ? "is-lit" : ""} style={{ animationDelay: `${cell * .08}s` }} />)}
+                </span>
+                <span>Wzór {index + 1}</span>
+                <span className="challenge-sr-only">{["Pozioma linia", "Pionowa linia", "Ukośna linia"][index]}</span>
+              </button>
+            ))}
+          </div>
+            ) : (
+              <div className="pixel-builder">
+                <div className="pixel-drawing" role="group" aria-label="Narysuj linię: siatka trzy na trzy">
+                  {drawnPixels.map((lit, index) => <button key={index} type="button" className={lit ? "is-lit" : ""} aria-label={`Piksel: wiersz ${Math.floor(index / 3) + 1}, kolumna ${index % 3 + 1}`} aria-pressed={lit} disabled={solved} onClick={() => setDrawnPixels(pixels => pixels.map((value, cell) => cell === index ? !value : value))} />)}
+                </div>
+                <div className="pixel-builder-actions">
+                  <span>Włączone piksele: {drawnPixels.filter(Boolean).length} / 9</span>
+                  <button type="button" className="primary-button" disabled={solved || !drawnPixels.some(Boolean)} onClick={() => setAnswer(drawnPixels.every((lit, index) => lit === Boolean(pixelPatterns[1][index])) ? 1 : 0)}>Sprawdź mój wzór</button>
+                  <button type="button" className="secondary-button" disabled={solved || !drawnPixels.some(Boolean)} onClick={() => setDrawnPixels(Array(9).fill(false))}>Wyczyść piksele</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {stage === "activation_grid" && (
+          <div className="challenge-network" role="group" aria-label="Uruchom warstwy po kolei">
+            {["Piksele", "Cechy", "Rozpoznanie"].map((label, index) => (
+              <button key={label} type="button" className={`challenge-station ${index < activatedLayers ? "is-powered" : ""} ${index === activatedLayers ? "is-next" : ""}`} disabled={index < activatedLayers || solved} aria-label={`${index + 1}. ${label}`} onClick={() => {
+                if (index === activatedLayers) {
+                  setActivatedLayers(index + 1);
+                  setHint(index < 2 ? `Sygnał dotarł! Teraz uruchom stację: ${["Piksele", "Cechy", "Rozpoznanie"][index + 1]}.` : "");
+                } else {
+                  setHint(`Najpierw uruchom stację: ${["Piksele", "Cechy", "Rozpoznanie"][activatedLayers]}.`);
+                }
+              }}>
+                <span className="challenge-node">{index < activatedLayers ? "✓" : index + 1}</span>
+                <strong>{label}</strong>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {stage === "gemini_result" && (
+          <div className="challenge-options story-options" role="group" aria-label="Wskaż fantastyczną opowieść">
+            {["Aparat zrobił zdjęcie przedmiotu.", "Artefakt otwiera portale do innej galaktyki."].map((option, index) => (
+              <button key={option} type="button" className={choiceClass(index)} disabled={solved} aria-pressed={answer === index} onClick={() => setAnswer(index)}>
+                <span aria-hidden="true">{index === 0 ? "📷" : "🪐"}</span>{option}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {stage === "yolo_result" && (
+          <>
+            <div className="challenge-observation">
+              {imageUrl && <img src={imageUrl} alt="Twoje zdjęcie użyte do rozpoznania" />}
+              <div className="confidence-radar">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle cx="60" cy="60" r="49" className="radar-orbit" />
+                  <circle cx="60" cy="60" r="37" className="radar-track" />
+                  <circle cx="60" cy="60" r="37" className="radar-value" pathLength="100" strokeDasharray={`${confidence} 100`} />
+                </svg>
+                <strong>{confidence}%</strong>
+              </div>
+              <div className="observation-reading">
+                <span>Wynik bieżącego skanu</span>
+                <strong>{confidence > 0 && detection ? translateDetectionLabel(detection.label) : "Brak pewnego rozpoznania"}</strong>
+                <small>Wynik pewności modelu, nie gwarancja.</small>
+              </div>
+            </div>
+            <div className="challenge-options confidence-options" role="group" aria-label="Czy AI może się mylić?">
+              {["Nie. Wysoki wynik oznacza, że AI zawsze ma rację.", "Tak. Nawet pewny siebie model może się pomylić."].map((option, index) => (
+                <button key={option} type="button" className={choiceClass(index)} disabled={solved} aria-pressed={answer === index} onClick={() => setAnswer(index)}>{option}</button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {stage === "gradcam_result" && imageUrl && scanResult?.explanation_image && (
+          <>
+            <div className="challenge-comparison">
+              <div className="comparison-images">
+                <img src={imageUrl} alt="Oryginalne zdjęcie twojego przedmiotu" />
+                <img className="comparison-map" src={scanResult.explanation_image} alt="Mapa aktywacji dla tego samego zdjęcia" style={{ opacity: mapOpacity / 100 }} />
+                <span className="comparison-caption" aria-hidden="true">{mapOpacity < 50 ? "Twoje zdjęcie" : "Mapa aktywacji"}</span>
+              </div>
+              <div className="comparison-controls">
+                <button type="button" aria-pressed={mapOpacity === 0} onClick={() => compareLayers(0)}>📷 Zdjęcie {seenPhoto ? "✓" : ""}</button>
+                <label htmlFor="activation-opacity" className="challenge-sr-only">Widoczność mapy aktywacji w procentach</label>
+                <input id="activation-opacity" type="range" min="0" max="100" value={mapOpacity} onChange={event => compareLayers(Number(event.target.value))} aria-valuetext={`${mapOpacity}% mapy aktywacji`} />
+                <button type="button" aria-pressed={mapOpacity === 100} onClick={() => compareLayers(100)}>🌈 Mapa {seenMap ? "✓" : ""}</button>
+              </div>
+            </div>
+            <div className="challenge-options confidence-options" role="group" aria-label="Co przedstawiają kolory?">
+              {["Pokazują, jak gorący jest przedmiot.", "Wyróżniają obszary aktywacji sieci."].map((option, index) => (
+                <button key={option} type="button" className={choiceClass(index)} disabled={solved || !compared} aria-pressed={answer === index} onClick={() => setAnswer(index)}>{option}</button>
+              ))}
+            </div>
+          </>
+        )}
+
+        <div className="challenge-feedback" role="status" aria-live="polite">
+          {solved ? (
+            <div className={correct ? "challenge-success" : "challenge-discovery"}>
+              {correct && <div className="challenge-star-burst" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <span key={index} style={{ rotate: `${index * 60}deg`, animationDelay: `${index * .06}s` }}>✦</span>)}</div>}
+              <strong>{correct ? "✦ Kosmicznie! Zdobywasz +25 XP" : "Jeszcze jedna próba? Dasz radę!"}</strong>
+              <p>{correct ? challenge.explanation : challenge.hint}</p>
+            </div>
+          ) : <p>{hint || (stage === "gradcam_result" && !compared ? "Najpierw odkryj oba widoki: zdjęcie i mapę. Potem wybierz odpowiedź." : "Spokojnie, masz czas. Ta zabawa nie zmienia wyniku AI.")}</p>}
+        </div>
+        <div className="challenge-actions">
+          {solved && correct && <button type="button" className="primary-button" onClick={() => finish(true)}>Odbierz +25 XP i leć dalej →</button>}
+          {solved && !correct && <>
+            <button type="button" className="primary-button" onClick={retry}>Spróbuję jeszcze raz ↻</button>
+            <button type="button" className="secondary-button" onClick={() => finish(false)}>Przejdź dalej bez bonusu →</button>
+          </>}
+          {!solved && <button type="button" className="secondary-button" onClick={() => finish(false)}>Pomiń zadanie →</button>}
+        </div>
+      </div>
+    </section>
+  );
+}
