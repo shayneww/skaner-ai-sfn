@@ -129,7 +129,7 @@ Status powinien zwrócić JSON z komunikatem o połączeniu. Backend i Ollama ni
 4. Odpowiadaj na pytania i przechodź przez zadania. Niektóre etapy czekają na Twoją odpowiedź — samo oczekiwanie nie przesunie całej misji do końca.
 5. Sprawdź wynik rozpoznania, kartę i mapę obszarów obrazu. Na CPU generowanie może potrwać.
 6. Sprawdź lektora. Przy pierwszym odczycie backend pobiera modele Supertonic 3; do tego również potrzebny jest internet. Brak dźwięku nie musi oznaczać awarii całej aplikacji.
-7. Wpisz pseudonim i zapisz wynik. Obecny kod ma też automatyczny zapis po około 45 sekundach od pokazania karty, jeżeli wcześniej nie zapisano jej ręcznie.
+7. Wpisz pseudonim i zapisz wynik. Obecny kod ma też automatyczny zapis po około 120 sekundach od pokazania karty, jeżeli wcześniej nie zapisano jej ręcznie.
 8. Otwórz ranking i sprawdź nowy wpis.
 
 Kamera działa najprościej przez `localhost`. Dostęp przez zwykły adres HTTP innego komputera może być blokowany przez przeglądarkę; poza localhost potrzebne jest HTTPS. „Nieznany artefakt” może oznaczać nierozpoznany przedmiot, a nie wadliwą instalację.

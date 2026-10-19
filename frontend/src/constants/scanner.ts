@@ -140,7 +140,7 @@ export const scanStageDurationsMs = {
   gradcamResult: 20000,
   gradcamSkip: 1500,
   geminiResult: 20000,
-  cardReveal: 45000,
+  cardReveal: 120000,
 } as const;
 
 export const celebrationConfetti = [

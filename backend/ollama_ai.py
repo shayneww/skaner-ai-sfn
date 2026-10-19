@@ -1,14 +1,15 @@
 import json
+import base64
 import os
 import requests
 
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
 #OLLAMA_MODEL = "qwen3:4b"
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma3:4b")
 
 
-def generate_artifact_card_ollama(label: str):
+def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_guess: str = None):
     """
     Generuje Kartę Odkrywcy na podstawie etykiety obiektu
     zwróconej wcześniej przez YOLO.
@@ -58,6 +59,14 @@ Legendarny:
   na małym biurkowym skanerze,
 - XP: 350-500.
 
+
+BONUS XP:
+Użytkownik spróbował zgadnąć, co to za przedmiot. Jego odpowiedź to: {user_guess}
+Dodaj nowe pole do JSONa: "bonus_xp".
+Jeśli użytkownik odgadł perfekcyjnie, przyznaj "bonus_xp": 100.
+Jeśli był blisko (np. odgadł kategorię, materiał, przeznaczenie), przyznaj "bonus_xp": 50.
+Jeśli zupełnie nie trafił (lub nie podał nic sensownego), przyznaj "bonus_xp": 0.
+Brak odpowiedzi usera (None) = "bonus_xp": 0.
 
 ZASADY GENEROWANIA KARTY:
 
@@ -131,20 +140,35 @@ Zwróć DOKŁADNIE taki format:
     "rarity": "",
     "power": "",
     "xp": 0,
+    "bonus_xp": 0,
     "description": ""
 }}
 """
+
+    # Build message content
+    message_content = prompt
+    images_list = []
+
+    if image_bytes:
+        image_b64 = base64.b64encode(image_bytes).decode('utf-8')
+        images_list = [image_b64]
+        message_content = f"Przeanalizuj załączony obraz ze skanera. {prompt}"
+
+    messages = [{
+        "role": "user",
+        "content": message_content,
+        **(({"images": images_list}) if images_list else {})
+    }]
 
     response = requests.post(
         OLLAMA_URL,
         json={
             "model": OLLAMA_MODEL,
-            "prompt": prompt,
+            "messages": messages,
             "stream": False,
-            "think": False,
             "format": "json",
             "options": {
-                "temperature": 0.3
+                "temperature": 0.2
             }
         },
         timeout=120
@@ -153,7 +177,7 @@ Zwróć DOKŁADNIE taki format:
     response.raise_for_status()
 
     data = response.json()
-    text = data.get("response", "").strip()
+    text = data.get("message", {}).get("content", "").strip()
 
     if not text:
         raise ValueError("Ollama zwróciła pustą odpowiedź.")
@@ -172,7 +196,8 @@ Zwróć DOKŁADNIE taki format:
         "rarity",
         "power",
         "xp",
-        "description"
+        "description",
+        "bonus_xp"
     }
 
     if set(card.keys()) != required_keys:

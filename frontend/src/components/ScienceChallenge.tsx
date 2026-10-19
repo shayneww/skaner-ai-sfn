@@ -127,7 +127,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
         <div className="challenge-progress" aria-label="Postęp zadań naukowych">
           {challengeStages.map((step, index) => <span key={step} className={step === stage ? "is-current" : index < challengeStages.indexOf(stage) ? "is-visited" : ""} aria-current={step === stage ? "step" : undefined} aria-label={`Zadanie ${index + 1}`} />)}
         </div>
-        <p className="result-kicker">Twoja kolej, odkrywco · Bonus +25 XP</p>
+        <p className="result-kicker">Twoja kolej, odkrywco</p>
         <h2 ref={headingRef} tabIndex={-1} id={`challenge-${stage}`}>{challenge.title}</h2>
         <p className="challenge-instruction">{instruction}</p>
 
@@ -245,16 +245,16 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
           {solved ? (
             <div className={correct ? "challenge-success" : "challenge-discovery"}>
               {correct && <div className="challenge-star-burst" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <span key={index} style={{ rotate: `${index * 60}deg`, animationDelay: `${index * .06}s` }}>✦</span>)}</div>}
-              <strong>{correct ? "✦ Kosmicznie! Zdobywasz +25 XP" : "Jeszcze jedna próba? Dasz radę!"}</strong>
+              <strong>{correct ? "✦ Kosmicznie! Zadanie wykonane!" : "Jeszcze jedna próba? Dasz radę!"}</strong>
               <p>{correct ? challenge.explanation : challenge.hint}</p>
             </div>
           ) : <p>{hint || (stage === "gradcam_result" && !compared ? "Najpierw odkryj oba widoki: zdjęcie i mapę. Potem wybierz odpowiedź." : "Spokojnie, masz czas. Ta zabawa nie zmienia wyniku AI.")}</p>}
         </div>
         <div className="challenge-actions">
-          {solved && correct && <button type="button" className="primary-button" onClick={() => finish(true)}>Odbierz +25 XP i leć dalej →</button>}
+          {solved && correct && <button type="button" className="primary-button" onClick={() => finish(true)}>Leć dalej →</button>}
           {solved && !correct && <>
             <button type="button" className="primary-button" onClick={retry}>Spróbuję jeszcze raz ↻</button>
-            <button type="button" className="secondary-button" onClick={() => finish(false)}>Przejdź dalej bez bonusu →</button>
+            <button type="button" className="secondary-button" onClick={() => finish(false)}>Przejdź dalej →</button>
           </>}
           {!solved && <button type="button" className="secondary-button" onClick={() => finish(false)}>Pomiń zadanie →</button>}
         </div>

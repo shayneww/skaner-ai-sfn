@@ -8,7 +8,7 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY")) if os.getenv("GEMINI_API_KEY") else None
 
-def generate_artifact_card(label: str):
+def generate_artifact_card(label: str, user_guess: str = None):
     if client is None:
         raise ValueError("Brak GEMINI_API_KEY; użyj lokalnego modelu Ollama.")
     prompt = f"""

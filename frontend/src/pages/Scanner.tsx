@@ -18,6 +18,7 @@ import {
 import { speak } from "../utils/tts";
 import { ScienceIllustration } from "../components/ScienceIllustration";
 import { ScienceChallenge, type ChallengeStage } from "../components/ScienceChallenge";
+import { addInteractionBonus, checkPredictionAnswer, getArtifactXp, getTotalXp, type PredictionCheckResult } from "../utils/scoring";
 
 import {
   wait,
@@ -28,23 +29,8 @@ import {
   getCardRarityClass,
 } from "../utils/scanner";
 
-const EDUCATION_BONUS_XP = 25;
 const HEATMAP_QUIZ_FEEDBACK_MS = 1600;
 
-type PredictionCheckResult = "correct" | "incorrect" | "unknown";
-
-const acceptedPredictionAnswers: Record<string, string[]> = {
-  "cell phone": ["telefon", "smartfon", "komórka", "komorka", "telefon komórkowy", "telefon komorkowy"],
-  mouse: ["mysz", "myszka", "myszka komputerowa"],
-  remote: ["pilot", "pilot do telewizora", "pilot tv"],
-  bottle: ["butelka"],
-  cup: ["kubek", "filiżanka", "filizanka"],
-  keyboard: ["klawiatura"],
-  laptop: ["laptop", "komputer", "komputer przenośny", "komputer przenosny"],
-  book: ["książka", "ksiazka"],
-  clock: ["zegar", "zegarek"],
-  scissors: ["nożyczki", "nozyczki"],
-};
 
 const heatmapQuizOptions = [
   { id: "important-areas", label: "👀 Miejsca, które były ważne dla decyzji AI" },
@@ -53,31 +39,10 @@ const heatmapQuizOptions = [
   { id: "xp-points", label: "⭐ Ile punktów XP dostaniesz" },
 ] as const;
 
-const normalizeQuizText = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[_-]+/g, " ")
-    .trim()
-    .replace(/\s+/g, " ");
 
-const getPrimaryDetectionLabel = (scanResult: ScanResult) => scanResult.detections?.[0]?.label;
 
-const checkPredictionAnswer = (answer: string, scanResult: ScanResult): PredictionCheckResult => {
-  const label = getPrimaryDetectionLabel(scanResult);
-  if (!label) return "unknown";
 
-  const acceptedAnswers = acceptedPredictionAnswers[normalizeQuizText(label)];
-  if (!acceptedAnswers) return "unknown";
 
-  const normalizedAnswer = normalizeQuizText(answer);
-  return acceptedAnswers.some((acceptedAnswer) => normalizeQuizText(acceptedAnswer) === normalizedAnswer)
-    ? "correct"
-    : "incorrect";
-};
-
-const getArtifactXp = (artifact: ArtifactCard) => artifact.xp ?? 5;
 
 function UnifiedTip({ stage, detail, hasCapturedImage }: { stage: ScanStage; detail: string; hasCapturedImage: boolean }) {
   const fact = scienceFacts[stage];
@@ -295,6 +260,8 @@ export default function Scanner() {
   const [selectedModel, setSelectedModel] = useState("yolov8");
   const [author, setAuthor] = useState("Odkrywca");
   const [leaderboardPosition, setLeaderboardPosition] = useState<number | null>(null);
+  const [cardCountdown, setCardCountdown] = useState<number | null>(null);
+  const [shuffledHeatmapOptions, setShuffledHeatmapOptions] = useState([...heatmapQuizOptions]);
   const [stageFlashKey, setStageFlashKey] = useState(0);
   const [titlePopKey, setTitlePopKey] = useState(0);
   const [predictionInput, setPredictionInput] = useState("");
@@ -309,7 +276,6 @@ export default function Scanner() {
   const [bonusXp, setBonusXp] = useState(0);
   const [activeChallenge, setActiveChallenge] = useState<ChallengeStage | null>(null);
   const challengeResolverRef = useRef<((correct: boolean) => void) | null>(null);
-  const challengeScoredRef = useRef(new Set<ChallengeStage>());
 
   const selectedModelRef = useRef("yolov8");
   const streamRef = useRef<MediaStream | null>(null);
@@ -356,8 +322,8 @@ export default function Scanner() {
   const trimmedPredictionInput = predictionInput.trim();
   const canSubmitPrediction = trimmedPredictionInput.length > 0 && !predictionSubmitted;
   const showYoloFeedback = processStage === "yolo_result" && isStageActive && Boolean(predictionFeedback);
-  const cardBaseXp = result?.artifact?.xp ?? 0;
-  const cardTotalXp = cardBaseXp + bonusXp;
+  const cardBaseXp = getArtifactXp(result?.artifact);
+  const cardTotalXp = getTotalXp(result?.artifact, bonusXp);
 
   const bumpStageTransition = useCallback((stage: ScanStage) => {
     if (stageTransitions[stage]) {
@@ -384,10 +350,10 @@ export default function Scanner() {
     setHeatmapQuizResult(null);
     setHeatmapQuizFeedback("");
     setHeatmapQuizSubmitted(false);
+    setShuffledHeatmapOptions([...heatmapQuizOptions].sort(() => Math.random() - 0.5));
     setBonusXp(0);
     setActiveChallenge(null);
     challengeResolverRef.current = null;
-    challengeScoredRef.current.clear();
     predictionSubmittedRef.current = false;
     predictionScoredRef.current = false;
     heatmapQuizScoredRef.current = false;
@@ -399,23 +365,19 @@ export default function Scanner() {
   }, [clearHeatmapQuizTimeout]);
 
   const addEducationBonus = useCallback(() => {
-    bonusXpRef.current = Math.min(EDUCATION_BONUS_XP * 7, bonusXpRef.current + EDUCATION_BONUS_XP);
+    bonusXpRef.current = addInteractionBonus(bonusXpRef.current);
     setBonusXp(bonusXpRef.current);
   }, []);
 
   const waitForScienceChallenge = useCallback((stage: ChallengeStage) => {
     setActiveChallenge(stage);
     return new Promise<void>((resolve) => {
-      challengeResolverRef.current = (correct) => {
-        if (correct && !challengeScoredRef.current.has(stage)) {
-          challengeScoredRef.current.add(stage);
-          addEducationBonus();
-        }
+      challengeResolverRef.current = () => {
         setActiveChallenge(null);
         resolve();
       };
     });
-  }, [addEducationBonus]);
+  }, []);
 
   const completeScienceChallenge = useCallback((correct: boolean) => {
     const resolve = challengeResolverRef.current;
@@ -453,19 +415,14 @@ export default function Scanner() {
 
     const checkResult = checkPredictionAnswer(answer, scanResult);
     setPredictionResult(checkResult);
-
     if (checkResult === "correct") {
       addEducationBonus();
       setPredictionFeedback("🎉 Super! AI też to zobaczyło! +25 XP");
       return;
     }
-
-    if (checkResult === "incorrect") {
-      setPredictionFeedback("🤖 AI zobaczyło coś innego!");
-      return;
-    }
-
-    setPredictionFeedback("✨ Zobaczmy, co odkryło AI!");
+    setPredictionFeedback(checkResult === "incorrect"
+      ? "🤖 AI zobaczyło coś innego!"
+      : "✨ Zobaczmy, co odkryło AI!");
   }, [addEducationBonus]);
 
   const waitForHeatmapQuizAnswer = useCallback(() => {
@@ -474,6 +431,7 @@ export default function Scanner() {
     setHeatmapQuizResult(null);
     setHeatmapQuizFeedback("");
     setHeatmapQuizSubmitted(false);
+    setShuffledHeatmapOptions([...heatmapQuizOptions].sort(() => Math.random() - 0.5));
     setProcessStage("heatmap_quiz");
     setStageDetail("Kolorowa mapa pokaże, na co patrzyła AI podczas decyzji.");
     bumpStageTransition("heatmap_quiz");
@@ -516,7 +474,7 @@ export default function Scanner() {
     leaderboardRequestInFlightRef.current = true;
 
     try {
-      const totalXp = getArtifactXp(artifact) + bonusXpRef.current;
+      const totalXp = getTotalXp(artifact, bonusXpRef.current);
       const leaderboardResponse = await fetch("/api/leaderboard/add", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -557,6 +515,26 @@ export default function Scanner() {
     };
     fetchServerStatus();
   }, []);
+
+  // Countdown timer for card result
+  useEffect(() => {
+    if (processStage === "card_result") {
+      const totalSeconds = Math.floor(scanStageDurationsMs.cardReveal / 1000);
+      setCardCountdown(totalSeconds);
+      const interval = setInterval(() => {
+        setCardCountdown(prev => {
+          if (prev === null || prev <= 1) {
+            clearInterval(interval);
+            return null;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(interval);
+    } else {
+      setCardCountdown(null);
+    }
+  }, [processStage]);
 
   useEffect(() => {
     if (!hasStarted) return;
@@ -650,6 +628,7 @@ export default function Scanner() {
   const resetScannerFlow = useCallback(() => {
     resetEducationState();
     setLeaderboardPosition(null);
+    setCardCountdown(null);
     setCapturedImage(null);
     setResult(null);
     setImageMetrics({ scaleX: 1, scaleY: 1, offsetX: 0, offsetY: 0 });
@@ -724,9 +703,14 @@ export default function Scanner() {
     };
 
     try {
+      const submittedPrediction = await waitForPredictionAnswer();
+
       const blob = await fetch(targetImage).then((res) => res.blob());
       const formData = new FormData();
       formData.append("file", blob, "capture.jpg");
+      if (submittedPrediction) {
+        formData.append("user_guess", submittedPrediction);
+      }
 
       const apiPromise = fetch(
         `/api/detect?model_name=${selectedModelRef.current}`,
@@ -737,8 +721,6 @@ export default function Scanner() {
           (data) => ({ data, error: null }),
           (error: unknown) => ({ data: null, error })
         );
-
-      const submittedPrediction = await waitForPredictionAnswer();
 
       setIsStageActive(false);
       setProcessStage("scanning");
@@ -780,12 +762,25 @@ export default function Scanner() {
         bumpStageTransition("card_result");
         setStageDetail(stageMessages.card_result);
         
-        confetti({
-          particleCount: 150,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: ['#ffd700', '#ff8c00', '#ff0080', '#00ff00', '#00ffff']
-        });
+        // Scaled confetti by rarity
+        const rarityLower = (data.artifact.rarity || '').toLowerCase();
+        const isLegendary = rarityLower.includes('legend') || rarityLower.includes('mitycz');
+        const isEpic = rarityLower.includes('epi') || rarityLower.includes('bardzo rzadk');
+        const isRare = rarityLower.includes('rzadk');
+
+        if (isLegendary) {
+          // Legendary: massive multi-burst
+          confetti({ particleCount: 200, spread: 120, origin: { y: 0.5 }, colors: ['#ffd700', '#ff8c00', '#ffea00'] });
+          setTimeout(() => confetti({ particleCount: 150, angle: 60, spread: 80, origin: { x: 0, y: 0.6 }, colors: ['#ffd700', '#ff8c00'] }), 300);
+          setTimeout(() => confetti({ particleCount: 150, angle: 120, spread: 80, origin: { x: 1, y: 0.6 }, colors: ['#ffd700', '#ff8c00'] }), 600);
+        } else if (isEpic) {
+          confetti({ particleCount: 180, spread: 90, origin: { y: 0.6 }, colors: ['#a855f7', '#7c3aed', '#ffd700', '#ff0080'] });
+          setTimeout(() => confetti({ particleCount: 100, spread: 100, origin: { y: 0.5 }, colors: ['#a855f7', '#ffd700'] }), 400);
+        } else if (isRare) {
+          confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 }, colors: ['#3b82f6', '#60a5fa', '#00ffff', '#ffd700'] });
+        } else {
+          confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 }, colors: ['#ffd700', '#ff8c00', '#ff0080', '#00ff00', '#00ffff'] });
+        }
         await wait(scanStageDurationsMs.cardReveal);
 
         await submitLeaderboardEntry(data.artifact, targetImage, authorRef.current);
@@ -900,7 +895,7 @@ export default function Scanner() {
               setTimeout(() => {
                 isPausedRef.current = false;
                 previousFrameRef.current = null;
-              }, 120000);
+              }, 180000);
             }
           } else if (!capturedImageRef.current && !resultRef.current) {
             setProcessStage("waiting");
@@ -1093,7 +1088,7 @@ export default function Scanner() {
                     <div className="education-interaction-card heatmap-quiz-card">
                       <div className="education-orbit-icon" aria-hidden="true">🔥</div>
                       <div className="heatmap-quiz-options" role="group" aria-label="Pytanie o mapę cieplną AI">
-                        {heatmapQuizOptions.map((option) => {
+                        {shuffledHeatmapOptions.map((option) => {
                           const isSelected = selectedHeatmapAnswer === option.id;
                           const isCorrectAnswer = option.id === "important-areas";
                           const optionClass = [
@@ -1144,7 +1139,7 @@ export default function Scanner() {
                     <p className="storybook-description">{result?.artifact?.description}</p>
                   </div>
 
-                  <div className="storybook-xp-chip">+{result?.artifact?.xp} XP</div>
+                  <div className="storybook-xp-chip">+{cardBaseXp} XP</div>
                   
                   {leaderboardPosition === null ? (
                     <div className="author-input-section storybook-card rarity-legendary" style={{ marginTop: '24px', padding: '16px' }}>
@@ -1181,6 +1176,12 @@ export default function Scanner() {
                         Skanuj kolejny skarb!
                       </button>
                     </div>
+                  )}
+
+                  {cardCountdown !== null && (
+                    <p className="card-countdown">
+                      ⏱️ Następny skan za {Math.floor(cardCountdown / 60)}:{String(cardCountdown % 60).padStart(2, '0')}
+                    </p>
                   )}
                 </article>
               )}
