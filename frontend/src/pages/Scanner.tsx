@@ -16,6 +16,9 @@ import {
 } from "../constants/scanner";
 
 import { speak } from "../utils/tts";
+import { ScienceIllustration } from "../components/ScienceIllustration";
+import { ScienceChallenge, type ChallengeStage } from "../components/ScienceChallenge";
+import { addInteractionBonus, checkPredictionAnswer, getArtifactXp, getTotalXp, type PredictionCheckResult } from "../utils/scoring";
 
 import {
   wait,
@@ -26,10 +29,7 @@ import {
   getCardRarityClass,
 } from "../utils/scanner";
 
-const EDUCATION_BONUS_XP = 25;
 const HEATMAP_QUIZ_FEEDBACK_MS = 1600;
-
-type PredictionCheckResult = "correct" | "incorrect" | "unknown";
 
 
 const heatmapQuizOptions = [
@@ -43,7 +43,6 @@ const heatmapQuizOptions = [
 
 
 
-const getArtifactXp = (artifact: ArtifactCard) => artifact.xp ?? 5;
 
 function UnifiedTip({ stage, detail, hasCapturedImage }: { stage: ScanStage; detail: string; hasCapturedImage: boolean }) {
   const fact = scienceFacts[stage];
@@ -78,9 +77,12 @@ function StageFlashBanner({ stage, flashKey }: { stage: ScanStage; flashKey: num
 
   return (
     <div key={flashKey} className="stage-flash-banner" aria-hidden="true">
-      <span className="stage-flash-emoji">{meta.emoji}</span>
-      <span className="stage-flash-label">{meta.label}</span>
-      <p className="stage-flash-kid">{meta.kidLine}</p>
+      <div className="science-transition-panel">
+        <p className="stage-flash-label">{meta.emoji} {meta.label}</p>
+        <ScienceIllustration stage={stage} />
+        <p className="stage-flash-kid">{meta.kidLine}</p>
+        <span className="science-transition-track" />
+      </div>
     </div>
   );
 }
@@ -90,7 +92,7 @@ function ActivationGridOverlay() {
     <div className="activation-overlay scientific-mode">
       <div className="scientific-header">
         <p className="kicker">Głęboka Sieć Neuronowa</p>
-        <p className="sub">Przetwarzanie macierzy: [1, 3, 224, 224] → 🚀</p>
+        <p className="sub">Proste cechy → kolejne warstwy → rozpoznanie</p>
       </div>
       
       <svg className="neural-svg" viewBox="0 0 500 240" preserveAspectRatio="xMidYMid meet">
@@ -121,8 +123,8 @@ function ActivationGridOverlay() {
       </svg>
       
       <div className="matrix-rain">
-        <p>Wagi: W¹=[8x5], W²=[6x8], W³=[3x6]</p>
-        <p>Aktywacja: ReLU(x) = max(0, x) | Softmax</p>
+        <p>Każdy punkt to neuron, a linie pokazują połączenia.</p>
+        <p>To uproszczony schemat sieci, nie podgląd obliczeń modelu.</p>
       </div>
     </div>
   );
@@ -272,6 +274,8 @@ export default function Scanner() {
   const [heatmapQuizFeedback, setHeatmapQuizFeedback] = useState("");
   const [heatmapQuizSubmitted, setHeatmapQuizSubmitted] = useState(false);
   const [bonusXp, setBonusXp] = useState(0);
+  const [activeChallenge, setActiveChallenge] = useState<ChallengeStage | null>(null);
+  const challengeResolverRef = useRef<((correct: boolean) => void) | null>(null);
 
   const selectedModelRef = useRef("yolov8");
   const streamRef = useRef<MediaStream | null>(null);
@@ -318,8 +322,8 @@ export default function Scanner() {
   const trimmedPredictionInput = predictionInput.trim();
   const canSubmitPrediction = trimmedPredictionInput.length > 0 && !predictionSubmitted;
   const showYoloFeedback = processStage === "yolo_result" && isStageActive && Boolean(predictionFeedback);
-  const cardBaseXp = result?.artifact?.xp ?? 0;
-  const cardTotalXp = cardBaseXp + bonusXp;
+  const cardBaseXp = getArtifactXp(result?.artifact);
+  const cardTotalXp = getTotalXp(result?.artifact, bonusXp);
 
   const bumpStageTransition = useCallback((stage: ScanStage) => {
     if (stageTransitions[stage]) {
@@ -348,6 +352,8 @@ export default function Scanner() {
     setHeatmapQuizSubmitted(false);
     setShuffledHeatmapOptions([...heatmapQuizOptions].sort(() => Math.random() - 0.5));
     setBonusXp(0);
+    setActiveChallenge(null);
+    challengeResolverRef.current = null;
     predictionSubmittedRef.current = false;
     predictionScoredRef.current = false;
     heatmapQuizScoredRef.current = false;
@@ -359,8 +365,24 @@ export default function Scanner() {
   }, [clearHeatmapQuizTimeout]);
 
   const addEducationBonus = useCallback(() => {
-    bonusXpRef.current = Math.min(EDUCATION_BONUS_XP * 2, bonusXpRef.current + EDUCATION_BONUS_XP);
+    bonusXpRef.current = addInteractionBonus(bonusXpRef.current);
     setBonusXp(bonusXpRef.current);
+  }, []);
+
+  const waitForScienceChallenge = useCallback((stage: ChallengeStage) => {
+    setActiveChallenge(stage);
+    return new Promise<void>((resolve) => {
+      challengeResolverRef.current = () => {
+        setActiveChallenge(null);
+        resolve();
+      };
+    });
+  }, []);
+
+  const completeScienceChallenge = useCallback((correct: boolean) => {
+    const resolve = challengeResolverRef.current;
+    challengeResolverRef.current = null;
+    resolve?.(correct);
   }, []);
 
   const waitForPredictionAnswer = useCallback(() => {
@@ -387,21 +409,21 @@ export default function Scanner() {
     predictionResolverRef.current = null;
   }, [predictionInput]);
 
-  const scorePredictionAnswer = useCallback((scanResult: ScanResult) => {
+  const scorePredictionAnswer = useCallback((answer: string, scanResult: ScanResult) => {
     if (predictionScoredRef.current) return;
     predictionScoredRef.current = true;
 
-    const bonus = scanResult.artifact?.bonus_xp || 0;
-    if (bonus > 0) {
-      bonusXpRef.current += bonus;
-      setBonusXp(bonusXpRef.current);
-      setPredictionResult("correct");
-      setPredictionFeedback(`🚀 Niesamowite! AI przyznało Ci dodatkowe +${bonus} XP za Twój strzał!`);
-    } else {
-      setPredictionResult("incorrect");
-      setPredictionFeedback("👀 Zobaczmy, co odkryło AI!");
+    const checkResult = checkPredictionAnswer(answer, scanResult);
+    setPredictionResult(checkResult);
+    if (checkResult === "correct") {
+      addEducationBonus();
+      setPredictionFeedback("🎉 Super! AI też to zobaczyło! +25 XP");
+      return;
     }
-  }, []);
+    setPredictionFeedback(checkResult === "incorrect"
+      ? "🤖 AI zobaczyło coś innego!"
+      : "✨ Zobaczmy, co odkryło AI!");
+  }, [addEducationBonus]);
 
   const waitForHeatmapQuizAnswer = useCallback(() => {
     setIsStageActive(true);
@@ -452,8 +474,8 @@ export default function Scanner() {
     leaderboardRequestInFlightRef.current = true;
 
     try {
-      const totalXp = getArtifactXp(artifact) + bonusXpRef.current;
-      const leaderboardResponse = await fetch("http://localhost:8000/api/leaderboard/add", {
+      const totalXp = getTotalXp(artifact, bonusXpRef.current);
+      const leaderboardResponse = await fetch("/api/leaderboard/add", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -482,7 +504,7 @@ export default function Scanner() {
   useEffect(() => {
     const fetchServerStatus = async () => {
       try {
-        const response = await fetch("http://localhost:8000/api/status");
+        const response = await fetch("/api/status");
         const jsonRes = await response.json();
         setServerStatus(jsonRes.status);
         setServerOk(true);
@@ -664,14 +686,20 @@ export default function Scanner() {
     isScanningRef.current = true;
     resetEducationState();
 
-    const transition = async (stage: ScanStage, detail: string, durationMs: number) => {
+    const transition = async (stage: ScanStage, detail: string, durationMs: number, withComparison = false) => {
       setIsStageActive(false);
       setProcessStage(stage);
       setStageDetail(detail);
       bumpStageTransition(stage);
       await wait(3200);
       setIsStageActive(true);
-      await wait(durationMs);
+      if (stage === "activation_grid" || stage === "gemini_result" || stage === "yolo_result") {
+        await waitForScienceChallenge(stage);
+      } else if (stage === "gradcam_result" && withComparison) {
+        await waitForScienceChallenge(stage);
+      } else {
+        await wait(durationMs);
+      }
     };
 
     try {
@@ -685,7 +713,7 @@ export default function Scanner() {
       }
 
       const apiPromise = fetch(
-        `http://localhost:8000/api/detect?model_name=${selectedModelRef.current}`,
+        `/api/detect?model_name=${selectedModelRef.current}`,
         { method: "POST", body: formData }
       )
         .then((res) => res.json() as Promise<ScanResult>)
@@ -702,12 +730,12 @@ export default function Scanner() {
       await wait(3200);
       setIsStageActive(true);
 
-      const [apiResult] = await Promise.all([apiPromise, wait(scanStageDurationsMs.scanning)]);
+      const [apiResult] = await Promise.all([apiPromise, waitForScienceChallenge("scanning")]);
       if (apiResult.error) throw apiResult.error;
       const data = apiResult.data;
       if (!data) throw new Error("Brak wyniku skanowania.");
       setResult(data);
-      scorePredictionAnswer(data);
+      scorePredictionAnswer(submittedPrediction, data);
 
       await transition("activation_grid", "Jak Sztuczna Inteligencja myśli? 💡", scanStageDurationsMs.activationGrid);
       await transition("yolo_result", "Jak Sztuczna Inteligencja rozpoznaje twoje znalezisko?", scanStageDurationsMs.yoloResult);
@@ -717,7 +745,8 @@ export default function Scanner() {
       await transition(
         "gradcam_result",
         data.explanation_image ? "Czym jest mapa ciepła? 🔥" : "Skaner nie mógł utworzyć mapy ciepła..",
-        gradcamDuration
+        gradcamDuration,
+        Boolean(data.explanation_image)
       );
 
       await transition("gemini_result", "Jak modele językowe generują tekst?", scanStageDurationsMs.geminiResult);
@@ -738,7 +767,7 @@ export default function Scanner() {
         const isLegendary = rarityLower.includes('legend') || rarityLower.includes('mitycz');
         const isEpic = rarityLower.includes('epi') || rarityLower.includes('bardzo rzadk');
         const isRare = rarityLower.includes('rzadk');
-        
+
         if (isLegendary) {
           // Legendary: massive multi-burst
           confetti({ particleCount: 200, spread: 120, origin: { y: 0.5 }, colors: ['#ffd700', '#ff8c00', '#ffea00'] });
@@ -771,6 +800,7 @@ export default function Scanner() {
     scorePredictionAnswer,
     waitForHeatmapQuizAnswer,
     submitLeaderboardEntry,
+    waitForScienceChallenge,
   ]);
 
   const submitToLeaderboard = async () => {
@@ -902,6 +932,12 @@ export default function Scanner() {
             <p className="cosmic-kicker">Skaner AI · Festiwal Nauki</p>
             <h1>Kosmiczna misja małych odkrywców</h1>
             <p className="stage-copy">{stageCopy.start}</p>
+            <ScienceIllustration stage="scanning" compact />
+            <div className="mission-preview" aria-label="Plan misji">
+              <span>01 · Zrób obserwację</span>
+              <span>02 · Poznaj AI</span>
+              <span>03 · Odkryj artefakt</span>
+            </div>
             <div className="start-actions">
               <button type="button" onClick={startMission} className="primary-button giant-button">
                 Start misji
@@ -917,6 +953,7 @@ export default function Scanner() {
               {missionSteps.map((step, index) => (
                 <div
                   key={step.label}
+                  aria-current={index === missionStepIndex ? "step" : undefined}
                   className={`mission-dot ${index === missionStepIndex ? "is-active" : ""} ${
                     index < missionStepIndex ? "is-done" : ""
                   }`}
@@ -945,6 +982,7 @@ export default function Scanner() {
                   )}
                   
                   {processStage !== "idle" && <UnifiedTip stage={processStage} detail={stageDetail} hasCapturedImage={!!capturedImage} />}
+                  <ScienceIllustration stage={processStage} compact />
 
                   {processStage === "scanning" && (
                     <div className="feature-map-panel is-in-panel">
@@ -1101,7 +1139,7 @@ export default function Scanner() {
                     <p className="storybook-description">{result?.artifact?.description}</p>
                   </div>
 
-                  <div className="storybook-xp-chip">+{result?.artifact?.xp} XP</div>
+                  <div className="storybook-xp-chip">+{cardBaseXp} XP</div>
                   
                   {leaderboardPosition === null ? (
                     <div className="author-input-section storybook-card rarity-legendary" style={{ marginTop: '24px', padding: '16px' }}>
@@ -1180,6 +1218,9 @@ export default function Scanner() {
                 stageFlashKey > 0 ? "is-stage-change" : ""
               } ${showYoloBoxes ? "has-detections" : ""} ${showCardResult ? "is-card-preview" : ""}`}
             >
+              {activeChallenge && (
+                <ScienceChallenge key={activeChallenge} stage={activeChallenge} scanResult={result} imageUrl={capturedImage} bonusXp={bonusXp} onComplete={completeScienceChallenge} />
+              )}
               <video
                 ref={videoRef}
                 autoPlay

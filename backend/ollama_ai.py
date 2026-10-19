@@ -1,11 +1,12 @@
 import json
 import base64
+import os
 import requests
 
 
-OLLAMA_URL = "http://localhost:11434/api/chat"
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
 #OLLAMA_MODEL = "qwen3:4b"
-OLLAMA_MODEL = "gemma3:4b"
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma3:4b")
 
 
 def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_guess: str = None):
@@ -147,7 +148,7 @@ Zwróć DOKŁADNIE taki format:
     # Build message content
     message_content = prompt
     images_list = []
-    
+
     if image_bytes:
         image_b64 = base64.b64encode(image_bytes).decode('utf-8')
         images_list = [image_b64]

@@ -112,7 +112,7 @@ export const scienceFacts: Partial<Record<ScanStage, { emoji: string; title: str
   gradcam_result: {
     emoji: "🔥",
     title: "Mapa ciepła",
-    body: "Jest to sposób na wyjaśnienie decyzji podjętej przez AI. Skaner rozpoznaje przedmiot po analizie żółtych oraz czerwonych miejsc!",
+    body: "Kolory wyróżniają obszary aktywacji modelu. Pomagają badać jego działanie, ale nie są pewnym wyjaśnieniem decyzji ani pomiarem temperatury.",
   },
   gemini_result: {
     emoji: "✨",

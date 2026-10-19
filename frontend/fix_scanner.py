@@ -59,7 +59,7 @@ new_confetti = '''        const rarityLower = (data.artifact.rarity || '').toLow
         const isLegendary = rarityLower.includes('legend') || rarityLower.includes('mitycz');
         const isEpic = rarityLower.includes('epi') || rarityLower.includes('bardzo rzadk');
         const isRare = rarityLower.includes('rzadk');
-        
+
         if (isLegendary) {
           confetti({ particleCount: 200, spread: 120, origin: { y: 0.5 }, colors: ['#ffd700', '#ff8c00', '#ffea00'] });
           setTimeout(() => confetti({ particleCount: 150, angle: 60, spread: 80, origin: { x: 0, y: 0.6 }, colors: ['#ffd700', '#ff8c00'] }), 300);
