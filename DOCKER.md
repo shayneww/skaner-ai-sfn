@@ -1,5 +1,8 @@
 # Docker lokalnie
 
+Pełna instrukcja dla nowej osoby — pobranie osobnej gałęzi autora,
+instalacja narzędzi, edycja i commity: [START-HERE.pl.md](START-HERE.pl.md).
+
 Wymagany Docker Desktop z kontenerami Linux. Uruchom z katalogu projektu:
 
 ```powershell
