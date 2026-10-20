@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 592 1141">
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2="1" y2=".5">
+      <stop stop-color="#fff"/><stop offset=".75" stop-color="#fff"/><stop offset="1" stop-color="#b0c5d4"/>
+    </linearGradient>
+  </defs>
+  <!-- Three broad, segmented fingers and an opposed thumb, matching the source glove. -->
+  <!-- Mirror around the wrist: after the raised arm rotates, the thumb is screen-right. -->
+  <g transform="translate(120 0) scale(-1 1)" stroke="#0b1836" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#shell)" d="M10 846 C4 852 1 865 0 881 L-2 900 C-3 912 3 919 13 918 C22 917 26 911 27 900 L30 865Z"/>
+    <path fill="#b0c5d4" stroke="none" d="M1 896 Q11 903 26 897 L25 905 Q21 918 12 917 Q0 916 1 896Z"/>
+    <path fill="none" stroke-width="3" d="M1 887 Q12 893 27 888"/>
+    <path fill="url(#shell)" d="M34 851 L30 914 Q29 927 42 929 Q55 930 58 916 L63 857Z"/>
+    <path fill="#b0c5d4" stroke="none" d="M32 909 Q42 916 58 910 L57 920 Q51 931 41 927 Q30 925 32 909Z"/>
+    <path fill="none" stroke-width="3" d="M32 897 Q43 904 59 900"/>
+    <path fill="url(#shell)" d="M67 850 L63 907 Q63 921 75 923 Q87 925 90 912 L96 859Z"/>
+    <path fill="#b0c5d4" stroke="none" d="M65 904 Q75 910 90 906 L88 915 Q84 926 74 921 Q64 919 65 904Z"/>
+    <path fill="none" stroke-width="3" d="M65 891 Q78 899 92 894"/>
+    <path fill="url(#shell)" d="M88 826 Q100 821 108 831 L122 852 Q129 865 119 872 Q109 879 101 868 L87 851Z"/>
+    <path fill="none" stroke="#b0c5d4" stroke-width="6" d="M106 859 Q111 868 118 866"/>
+    <path fill="url(#shell)" d="M9 802 Q46 786 89 808 Q103 821 99 840 L95 863 Q82 875 63 872 L26 868 Q8 865 6 849 Q2 824 9 802Z"/>
+    <path fill="none" stroke="#b0c5d4" stroke-width="8" d="M88 819 Q96 842 86 857"/>
+    <path fill="none" stroke-width="3" d="M16 850 Q45 859 75 856"/>
+  </g>
+</svg>

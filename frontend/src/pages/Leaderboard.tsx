@@ -1,3 +1,4 @@
+import Mascot from "../components/Mascot";
 import { useEffect, useState } from "react";
 import usLogo from '../assets/uniwersytet-slaski_logo_na_osi_biale.svg';
 
@@ -106,7 +107,7 @@ export default function Ranking() {
 
         {artifacts.length === 0 ? (
           <div className="empty-orbit">
-            <span />
+            <Mascot variant="ranking" mood="welcome" />
             <h2>Brak kosmicznych znalezisk</h2>
             <p>Gdy skaner odkryje pierwszy skarb, ranking rozbłyśnie tutaj.</p>
           </div>

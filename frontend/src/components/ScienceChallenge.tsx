@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ScanResult, ScanStage } from "../types/scanner";
 import { translateDetectionLabel } from "../utils/scanner";
 import { speak } from "../utils/tts";
-import { CosmicGuide } from "./CosmicGuide";
+import Mascot from "./Mascot";
 
 export type ChallengeStage = Extract<ScanStage, "scanning" | "activation_grid" | "yolo_result" | "gradcam_result" | "gemini_result">;
 
@@ -115,7 +115,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
       <div className="science-playground-content">
         <div className="challenge-mission-status">
           <div className="challenge-guide-label">
-            <CosmicGuide mood={solved && correct ? "success" : hint || solved ? "hint" : "ready"} />
+            <Mascot mood={solved && correct ? "celebrating" : hint || solved ? "curious" : "helpful"} />
             <span>Zadanie {challengeStages.indexOf(stage) + 1} z {challengeStages.length}</span>
           </div>
           <div className="challenge-help-controls">

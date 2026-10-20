@@ -29,10 +29,73 @@
 html,
 body,
 #root {
-  height: 100vh;
-  width: 100vw;
+  height: 100%;
+  width: 100%;
+  min-height: 100vh;
   overflow: hidden;
   margin: 0;
+  padding: 0;
+}
+
+/* ── Universal cosmic scrollbars ── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 244, 255, 0.35) rgba(4, 12, 40, 0.45);
+}
+
+/* WebKit & Blink browsers (Chrome, Edge, Opera, Safari) */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(4, 12, 40, 0.5);
+  border-radius: 999px;
+  margin: 3px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 244, 255, 0.3);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 244, 255, 0.65);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  box-shadow: 0 0 12px rgba(139, 244, 255, 0.5);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--moon, #8bf4ff);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Hide ugly Windows scrollbar buttons/arrows */
+::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Utility to completely hide scrollbar while preserving scroll functionality */
+.no-scrollbar,
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar,
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 body {
@@ -193,6 +256,7 @@ h3,
 /* ── Global Header ── */
 .global-header {
   position: relative;
+  flex-shrink: 0;
   width: 100%;
   padding: 16px 40px;
   background: rgba(4, 12, 40, 0.45);
@@ -226,7 +290,9 @@ h3,
 
 .cosmic-stage {
   position: relative;
-  height: calc(100% - 65px); /* Subtract header height */
+  flex: 1;
+  min-height: 0;
+  height: auto;
   width: 100%;
 }
 
@@ -234,36 +300,98 @@ h3,
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px;
+  padding: clamp(16px, 3vh, 40px) clamp(20px, 3vw, 40px);
+  min-height: 0;
 }
 
-.start-orbit {
+/* Ozdobna warstwa Układu Słonecznego za panelem startowym. Przycinamy
+   obrócone orbity do sceny, żeby nie powodowały poziomego przewijania. */
+.start-orbit-clip {
   position: absolute;
-  width: 680px;
-  height: 680px;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.start-solar-system {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.start-solar-system::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46%;
+  height: 46%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 231, 138, 0.16), rgba(255, 138, 216, 0.07) 46%, transparent 72%);
+}
+
+.solar-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
   border: 1px solid rgba(139, 244, 255, 0.16);
-  border-radius: 999px;
-  filter: drop-shadow(0 0 38px rgba(139, 244, 255, 0.18));
-  animation: slowSpin 34s linear infinite;
+  border-radius: 50%;
+  box-shadow: 0 0 38px rgba(139, 244, 255, 0.12);
 }
 
-.start-orbit span {
+.solar-orbit--one {
+  width: 96%;
+  height: 94%;
+  animation: slowSpin 54s linear infinite;
+}
+
+.solar-orbit--two {
+  width: 82%;
+  height: 84%;
+  border-color: rgba(255, 138, 216, 0.18);
+  box-shadow: 0 0 32px rgba(255, 138, 216, 0.1);
+  animation: slowSpin 40s linear infinite reverse;
+  animation-delay: -13s;
+}
+
+.solar-orbit--three {
+  width: 70%;
+  height: 76%;
+  border-color: rgba(255, 231, 138, 0.16);
+  box-shadow: 0 0 28px rgba(255, 231, 138, 0.1);
+  animation: slowSpin 30s linear infinite;
+  animation-delay: -21s;
+}
+
+.solar-planet {
   position: absolute;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
+  top: 0;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+}
+
+.solar-planet--star {
   background: var(--star);
   box-shadow: 0 0 26px rgba(255, 231, 138, 0.9);
 }
 
-.start-orbit span:nth-child(1) { left: 12%; top: 20%; }
-.start-orbit span:nth-child(2) {
-  right: 14%; top: 34%;
+.solar-planet--pink {
+  width: 13px;
+  height: 13px;
+  margin: -6.5px 0 0 -6.5px;
   background: var(--pink);
   box-shadow: 0 0 26px rgba(255, 138, 216, 0.85);
 }
-.start-orbit span:nth-child(3) {
-  left: 48%; bottom: 4%;
+
+.solar-planet--moon {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
   background: var(--moon);
   box-shadow: 0 0 26px rgba(139, 244, 255, 0.85);
 }
@@ -698,11 +826,6 @@ h3,
 .challenge-actions { flex-wrap: wrap; gap: 12px; }
 .challenge-help-controls { display: flex; gap: 8px; }
 .challenge-guide-label { display: flex; align-items: center; gap: 10px; text-align: left; }
-.cosmic-guide { width: 56px; height: 48px; flex-shrink: 0; overflow: visible; }
-.guide-beacon { animation: sciencePulse 1.5s ease-in-out infinite alternate; }
-.guide-eyes { transform-origin: 50px 44px; animation: guideBlink 6s ease-in-out infinite; }
-.cosmic-guide.is-hint .guide-body { transform-origin: 50px 48px; animation: guideThink 1s ease-in-out both; }
-.cosmic-guide.is-success .guide-star { transform-origin: 85px 20px; animation: scienceFocus 1s ease-in-out infinite alternate; }
 .pixel-mode-controls { display: flex; justify-content: center; gap: 12px; margin-bottom: 18px; }
 .pixel-mode-controls button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 30px; background: var(--space-deep); color: var(--muted); cursor: pointer; }
 .pixel-mode-controls button[aria-pressed="true"] { color: var(--moon); border-color: var(--moon); background: #8bf4ff14; }
@@ -722,8 +845,6 @@ h3,
 .challenge-option.is-answer-correct::after, .challenge-option.is-answer-retry::after { position: absolute; top: 8px; right: 12px; font-size: 1.25rem; }
 .challenge-option.is-answer-correct::after { content: "✓"; color: var(--green); }
 .challenge-option.is-answer-retry::after { content: "↻"; color: var(--star); }
-@keyframes guideBlink { 0%, 43%, 49%, 100% { transform: scaleY(1); } 46% { transform: scaleY(.12); } }
-@keyframes guideThink { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-7deg); } }
 @media (min-width: 1100px) and (max-height: 1100px) {
   .science-playground.is-scanning { padding: 24px; }
   .is-scanning .challenge-mission-status { margin-bottom: 12px; }
@@ -2490,6 +2611,7 @@ h3,
   max-width: 1160px;
   max-height: 100%;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 48px 64px 36px;
   background: radial-gradient(ellipse at top right, #8bf4ff12, transparent 60%), var(--panel-strong);
 }
@@ -2567,9 +2689,9 @@ select:focus-visible {
   .start-content .science-illustration svg { max-height: 240px; }
 }
 
-@media (max-height: 850px) and (min-width: 1100px) {
-  .start-stage { padding: 20px 40px; }
-  .start-content { padding: 44px 48px 24px; }
+@media (max-height: 940px) and (min-width: 1100px) {
+  .start-stage { padding: 18px 36px; }
+  .start-content { padding: 36px 44px 20px; }
   .start-content .science-illustration svg { max-height: 115px; }
   .start-actions { margin-top: 20px; }
   .stage-panel .science-illustration.is-compact svg { max-height: 110px; }
@@ -2623,4 +2745,738 @@ select:focus-visible {
   font-size: 0.9rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Robot-przewodnik (maskotka) przeniesiony ze „skaner-ai-stare”.
+   Grafika, rozmieszczenie i animacje są od siebie niezależne; wszystkie
+   animacje używają tylko `transform`/`opacity`, więc nie repaintują ekranu.
+   ══════════════════════════════════════════════════════════════════════ */
+.mascot {
+  position: relative;
+  flex: 0 0 auto;
+  width: 76px;
+  height: 110px;
+  pointer-events: none;
+  user-select: none;
+}
+.mascot-character {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: companion-hover 5s ease-in-out infinite;
+}
+.mascot-orbit {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -3%;
+  height: 10%;
+  border: 1px solid rgba(139, 244, 255, .45);
+  border-radius: 50%;
+  background: rgba(39, 177, 240, .14);
+  box-shadow: 0 0 28px rgba(39, 177, 240, .25);
+}
+.mascot:not(.mascot--hero) .mascot-orbit { box-shadow: none; }
+.mascot-spark { position: absolute; color: var(--moon); font-size: 22px; }
+.mascot-spark--one { top: 18%; right: -6%; }
+.mascot-spark--two { top: 58%; left: -8%; color: var(--star); font-size: 16px; }
+.mascot--thinking .mascot-character { animation: companion-think 4s ease-in-out infinite; }
+.mascot--celebrating .mascot-character { animation: companion-celebrate 2s ease-in-out infinite; }
+@keyframes companion-hover { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7px) rotate(1deg); } }
+@keyframes companion-think { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) translateY(-3px); } }
+@keyframes companion-celebrate { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px) rotate(3deg); } }
+@keyframes mascot-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+/* ── Ekran startowy: macha robot + „Przybij piątkę!” ── */
+.start-content:has(.hero-high-five) {
+  display: flex;
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+  text-align: left;
+}
+.start-introduction { flex: 1; min-width: 0; }
+.start-content:has(.hero-high-five) h1 { margin-left: 0; }
+.start-content:has(.hero-high-five) .stage-copy { margin-inline: 0; }
+.start-content:has(.hero-high-five) .science-illustration { margin-inline: 0; }
+.start-content:has(.hero-high-five) .mission-preview,
+.start-content:has(.hero-high-five) .start-actions { justify-content: flex-start; flex-wrap: wrap; }
+.mascot--hero { width: clamp(130px, 14vw, 240px); height: clamp(200px, 32vh, 340px); }
+.hero-high-five {
+  position: relative;
+  flex: 0 0 clamp(160px, 16vw, 250px);
+  width: clamp(160px, 16vw, 250px);
+  min-width: 0;
+  padding: 6px 10px 2.6em; /* Miejsce na odpowiedź robota, zanim się pojawi. */
+  overflow: clip;
+  contain: paint;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.high-five-button {
+  border: 1px solid rgba(255, 231, 138, .45);
+  border-radius: 999px;
+  padding: 9px 18px;
+  background: rgba(255, 231, 138, .12);
+  color: #fff3b6;
+  font-family: var(--font-display);
+  font-size: .95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.high-five-button:hover { transform: translateY(-2px) rotate(-1deg); background: rgba(255, 231, 138, .2); box-shadow: 0 0 22px rgba(255, 231, 138, .22); }
+.high-five-button:active { transform: scale(.95); }
+.high-five-button:focus-visible { outline: 3px solid var(--star); outline-offset: 5px; }
+.high-five-line {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  max-width: 250px;
+  margin: 0 auto;
+  color: var(--moon);
+  font-size: .88rem;
+  font-weight: 800;
+  text-align: center;
+  animation: mascot-pop .3s ease-out both;
+}
+
+/* ── Wskazówka w misji: robot mówi z boku panelu, w dymku ── */
+.companion-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  margin-top: 16px;
+}
+.companion-tip > .mascot {
+  width: clamp(64px, 6vw, 96px);
+  height: clamp(108px, 11vw, 160px);
+  margin-top: 6px;
+}
+.companion-bubble.unified-tip {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  border-radius: 6px 18px 18px 18px;
+}
+.companion-bubble::before {
+  content: '';
+  position: absolute;
+  top: 26px;
+  left: -13px;
+  width: 13px;
+  height: 22px;
+  background: rgba(255, 231, 138, 0.4);
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
+/* ── Karta: robot świętuje zakończenie misji ── */
+.mascot-success { display: flex; align-items: center; gap: 20px; margin-bottom: 16px; }
+.mascot-success p { color: var(--moon); font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; margin: 0; }
+.mascot-success small { display: block; color: var(--muted); font-family: var(--font-body, inherit); font-size: 1rem; font-weight: 400; }
+
+/* ── Ranking i zadania naukowe ── */
+.mascot--ranking { width: 112px; height: 165px; margin: 0 auto 8px; }
+.challenge-guide-label .mascot { width: 40px; height: 64px; }
+.challenge-guide-label .mascot-spark,
+.challenge-guide-label .mascot-emotion-symbol { display: none; }
+
+@media (max-width: 900px) {
+  .start-content:has(.hero-high-five) { flex-direction: column; gap: 14px; text-align: center; }
+  .start-content:has(.hero-high-five) h1,
+  .start-content:has(.hero-high-five) .stage-copy,
+  .start-content:has(.hero-high-five) .science-illustration { margin-inline: auto; }
+  .start-content:has(.hero-high-five) .mission-preview,
+  .start-content:has(.hero-high-five) .start-actions { justify-content: center; }
+  .mascot--hero { width: 108px; height: 160px; }
+  .hero-high-five { flex-basis: auto; width: 100%; }
+}
+@media (max-width: 700px), (max-height: 750px) {
+  .companion-tip { gap: 12px; }
+  .companion-tip > .mascot { width: 48px; height: 82px; }
+  .companion-tip .mascot-spark { display: none; }
+  .mascot-success .mascot { width: 44px; height: 64px; }
+  .high-five-button { font-size: .84rem; padding: 8px 14px; }
+  .high-five-line { font-size: .8rem; max-width: 190px; }
+}
+@media (max-height: 850px) and (min-width: 1100px) {
+  .mascot--hero { height: clamp(200px, 36vh, 300px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot .mascot-character, .high-five-line { animation: none; }
+  .high-five-button { transition: none; }
+}
+
+/* Layered welcome rig. All joints use the source artwork's coordinate space. */
+.mascot-character.mascot-wave {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 592 / 1141;
+  margin-inline: auto;
+  overflow: visible;
+  transform-origin: 50% 96%;
+  animation: welcome-body 8s ease-in-out infinite;
+}
+.mascot-wave-body,
+.mascot-wave-head,
+.mascot-wave-arm,
+.mascot-wave-upper-arm,
+.mascot-wave-forearm {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mascot-wave-head {
+  transform-origin: 50% 47%;
+  animation: welcome-head 8s ease-in-out infinite;
+}
+.mascot-wave-arm {
+  transform-origin: 23% 51%;
+  animation: welcome-shoulder 8s cubic-bezier(.45, 0, .25, 1) infinite;
+}
+.mascot-wave-forearm {
+  transform-origin: 16% 60%;
+  animation: welcome-elbow 8s cubic-bezier(.45, 0, .25, 1) infinite;
+}
+.mascot--hero .mascot-orbit { animation: welcome-shadow 8s ease-in-out infinite; }
+.mascot--hero .mascot-spark { animation: welcome-spark 8s ease-in-out infinite; }
+.mascot--hero .mascot-spark--two { animation-delay: .3s; }
+@keyframes welcome-body {
+  0%, 10%, 80%, 100% { transform: translateY(0) rotate(0); }
+  18% { transform: translateY(2px) rotate(1deg); }
+  30%, 56% { transform: translateY(-5px) rotate(2deg); }
+  66% { transform: translateY(-2px) rotate(-.7deg); }
+  90% { transform: translateY(-2px) rotate(-.4deg); }
+}
+@keyframes welcome-head {
+  0%, 10%, 78%, 100% { transform: rotate(0); }
+  22% { transform: rotate(-4deg) translateY(2px); }
+  32%, 55% { transform: rotate(-6deg) translateY(-2px); }
+  65% { transform: rotate(2deg); }
+}
+@keyframes welcome-shoulder {
+  0%, 12%, 78%, 100% { transform: rotate(0); }
+  18% { transform: rotate(-5deg); }
+  30% { transform: rotate(57deg); }
+  36%, 48% { transform: rotate(53deg); }
+  42%, 54% { transform: rotate(60deg); }
+  61% { transform: rotate(52deg); }
+  72% { transform: rotate(-3deg); }
+}
+@keyframes welcome-elbow {
+  0%, 16%, 78%, 100% { transform: rotate(0); }
+  30% { transform: rotate(94deg); }
+  36% { transform: rotate(72deg); }
+  42% { transform: rotate(105deg); }
+  48% { transform: rotate(72deg); }
+  54% { transform: rotate(105deg); }
+  61% { transform: rotate(88deg); }
+  70% { transform: rotate(20deg); }
+}
+@keyframes welcome-shadow {
+  0%, 100% { transform: scale(1); opacity: .7; }
+  30%, 56% { transform: scale(.9); opacity: 1; }
+}
+@keyframes welcome-spark {
+  0%, 18%, 72%, 100% { opacity: .35; transform: scale(.7); }
+  35%, 54% { opacity: 1; transform: scale(1.2) rotate(15deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-character.mascot-wave,
+  .mascot-wave-head,
+  .mascot-wave-arm,
+  .mascot-wave-forearm,
+  .mascot--hero .mascot-orbit,
+  .mascot--hero .mascot-spark { animation: none; transform: none; }
+}
+
+/* Keep animation compositor-only: no live filter on the articulated subtree. */
+.mascot .mascot-character { filter: none; }
+.mascot-wave-forearm-art,
+.mascot-wave-hand {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mascot-wave-hand {
+  transform-origin: 10.1% 70.5%;
+  animation: welcome-wrist 8s ease-in-out infinite;
+}
+.mascot-wave-head,
+.mascot-wave-arm,
+.mascot-wave-forearm,
+.mascot-wave-hand { will-change: transform; }
+@keyframes welcome-wrist {
+  0%, 22%, 76%, 100% { transform: rotate(0); }
+  30% { transform: rotate(4deg); }
+  36% { transform: rotate(-6deg); }
+  42% { transform: rotate(7deg); }
+  48% { transform: rotate(-6deg); }
+  54% { transform: rotate(7deg); }
+  61% { transform: rotate(-3deg); }
+  68% { transform: rotate(2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-wave-hand { animation: none; transform: none; }
+  .mascot-wave-head,
+  .mascot-wave-arm,
+  .mascot-wave-forearm,
+  .mascot-wave-hand { will-change: auto; }
+}
+
+/* Source glove at rest; matching segmented glove opens only after the arm lifts. */
+.mascot-wave-joints,
+.mascot-hand-closed,
+.mascot-hand-open {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mascot-hand-open {
+  transform-origin: 10.1% 70.5%;
+  animation: welcome-open-palm 8s ease-in-out infinite;
+}
+.mascot-hand-closed { animation: welcome-close-palm 8s ease-in-out infinite; }
+@keyframes welcome-open-palm {
+  0%, 22%, 73%, 100% { opacity: 0; transform: scale(.94, .84); }
+  29%, 61% { opacity: 1; transform: scale(1); }
+  65% { opacity: 1; transform: scale(.99, .96); }
+}
+@keyframes welcome-close-palm {
+  0%, 22%, 73%, 100% { opacity: 1; }
+  29%, 65% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-hand-open { animation: none; opacity: 0; }
+  .mascot-hand-closed { animation: none; opacity: 1; }
+}
+
+/* In-mission expressions share one small WebP + static vector eyes.
+   Only a short transform runs when the emotion changes, never on each timer tick. */
+.mascot .mascot-character.mascot-emotion {
+  position: relative;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 592 / 1141;
+  margin-inline: auto;
+  transform-origin: 50% 95%;
+  animation: emotion-greeting 650ms ease-out both;
+}
+.mascot-guide-art,
+.mascot-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mascot-emotion-symbol {
+  position: absolute;
+  top: 2%;
+  right: -18%;
+  color: var(--moon);
+  font: 800 clamp(16px, 1.8vw, 26px)/1 var(--font-display);
+  transform: rotate(10deg);
+}
+.mascot--thinking .mascot-character.mascot-emotion { animation-name: emotion-ponder; }
+.mascot--curious .mascot-character.mascot-emotion { animation-name: emotion-curious; }
+.mascot--surprised .mascot-character.mascot-emotion { animation-name: emotion-surprise; }
+.mascot--celebrating .mascot-character.mascot-emotion,
+.mascot--happy .mascot-character.mascot-emotion { animation-name: emotion-cheer; }
+.mascot--concerned .mascot-character.mascot-emotion { animation-name: emotion-concern; }
+.mascot--proud .mascot-character.mascot-emotion { animation-name: emotion-proud; }
+.mascot:not(.mascot--hero) .mascot-orbit { box-shadow: none; }
+@keyframes emotion-greeting {
+  from { transform: translateY(3px); opacity: .7; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes emotion-ponder {
+  0% { transform: rotate(0); }
+  55% { transform: rotate(-5deg); }
+  100% { transform: rotate(-2deg); }
+}
+@keyframes emotion-curious {
+  0% { transform: rotate(0); }
+  65% { transform: rotate(6deg); }
+  100% { transform: rotate(3deg); }
+}
+@keyframes emotion-surprise {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-5px) rotate(-2deg); }
+}
+@keyframes emotion-cheer {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-7px) rotate(3deg); }
+  80% { transform: translateY(-3px); }
+}
+@keyframes emotion-concern {
+  0%, 100% { transform: rotate(0); }
+  35% { transform: rotate(-3deg); }
+  70% { transform: rotate(2deg); }
+}
+/* Proud: a small chest-puff, still transform-only (no filters, no repaints). */
+@keyframes emotion-proud {
+  0% { transform: scale(1) rotate(0); }
+  45% { transform: scale(1.07) rotate(-3deg); }
+  100% { transform: scale(1.03) rotate(-1.5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot .mascot-character.mascot-emotion { animation: none; transform: none; }
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   Kącik małego odkrywcy (gierki ze „skaner-ai-stare”) na ekranie startowym.
+   Szeroki ekran: robot | wprowadzenie + Start | kącik z zakładkami.
+   Węższy: kącik schodzi pod spód na całą szerokość. Pierwsza zakładka to
+   dotychczasowa ilustracja „Od pikseli do cech”, więc nic nie znika.
+   ══════════════════════════════════════════════════════════════════════ */
+.start-content:has(.explorer-corner) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.08fr);
+  grid-template-areas: "robot intro corner";
+  align-items: center;
+  width: min(1600px, 100%);
+  max-width: 1600px;
+  gap: clamp(16px, 2.2vw, 40px);
+  padding: clamp(28px, 4vh, 52px) clamp(20px, 2.5vw, 44px) clamp(18px, 2.8vh, 32px);
+}
+.start-content:has(.explorer-corner) .hero-high-five { grid-area: robot; width: clamp(140px, 12vw, 220px); flex-basis: auto; }
+.start-content:has(.explorer-corner) .mascot--hero { width: clamp(120px, 11vw, 200px); height: clamp(180px, 28vh, 320px); }
+.start-content:has(.explorer-corner) .start-introduction { grid-area: intro; }
+.start-content:has(.explorer-corner) h1 { margin-top: 0; font-size: clamp(2rem, 2.6vw, 3.6rem); }
+.start-content:has(.explorer-corner) .stage-copy { font-size: clamp(0.98rem, 1vw, 1.25rem); }
+.start-content:has(.explorer-corner) .mission-preview { margin-top: 16px; }
+.start-content:has(.explorer-corner) .start-actions { margin-top: 20px; }
+
+.explorer-corner {
+  grid-area: corner;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid rgba(139, 244, 255, .22);
+  border-radius: 24px;
+  padding: 14px;
+  background: rgba(4, 12, 40, .45);
+}
+.corner-header { display: flex; flex-direction: column; gap: 8px; }
+/* Cztery kafelki w jednym rzędzie: emoji nad podpisem — duże pola do klikania. */
+.corner-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.corner-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 62px;
+  border: 1px solid rgba(169, 200, 247, .25);
+  border-radius: 16px;
+  padding: 7px 6px;
+  line-height: 1.15;
+  text-align: center;
+  background: rgba(4, 12, 40, .55);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: .92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+.corner-tab:hover { color: var(--text); border-color: var(--moon); transform: translateY(-1px); }
+.corner-tab.is-active { color: #061138; border-color: transparent; background: linear-gradient(135deg, var(--moon), #b9f8ff); box-shadow: 0 0 18px rgba(139, 244, 255, .28); }
+.corner-tab:focus-visible { outline: 3px solid var(--star); outline-offset: 3px; }
+.corner-tab-emoji { font-size: 1.35rem; line-height: 1; }
+.corner-tab-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--star);
+  color: #3a2a00;
+  font-size: .7rem;
+  animation: corner-badge-pop .45s ease-out both;
+}
+.corner-badges { margin: 0; color: var(--muted); font-size: .85rem; font-weight: 800; text-align: right; }
+.corner-badges strong { color: var(--star); }
+@keyframes corner-badge-pop { 0% { transform: scale(0); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
+
+/* Wszystkie panele w jednej komórce siatki → stała wysokość kącika. */
+.corner-panels { display: grid; }
+.corner-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.corner-panel.is-active { visibility: visible; opacity: 1; }
+.corner-panel > section { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.corner-panel > section.secret-fact-card { display: grid; align-content: center; }
+.explorer-corner .fact-next-button { align-self: flex-start; }
+
+.corner-lessons { display: flex; flex-direction: column; justify-content: center; height: 100%; }
+.corner-lessons .science-illustration { margin: 0; border-top: 0; }
+.corner-lessons .science-illustration svg { max-height: 190px; margin-inline: auto; }
+.corner-lessons-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 6px; }
+.corner-lessons-nav .fact-dots { margin-left: 0; justify-content: flex-start; }
+.corner-lessons-nav .fact-next-button { margin-top: 0; }
+
+.high-five-button { white-space: nowrap; }
+.warmup-score { display: block; margin-top: 3px; color: var(--star); font-weight: 800; }
+
+.fact-card,
+.warmup-quiz {
+  position: relative;
+  border: 1px solid rgba(139, 244, 255, .27);
+  border-radius: 20px;
+  padding: 17px 18px;
+  background: linear-gradient(145deg, rgba(13, 42, 92, .88), rgba(18, 15, 58, .88));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .22), 0 0 24px rgba(139, 244, 255, .06) inset;
+}
+.playground-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--moon);
+  font-size: .82rem;
+  font-weight: 900;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.fact-content { animation: fact-pop .32s ease-out both; }
+.fact-emoji { display: block; margin-top: 9px; font-size: 1.8rem; filter: drop-shadow(0 0 10px rgba(139, 244, 255, .4)); }
+.fact-content h2,
+.warmup-quiz h2 { margin: 3px 0 5px; color: #fff; font: 700 1.08rem/1.2 var(--font-display); }
+/* Rezerwa wysokości pod najdłuższą ciekawostkę (4 linie) — przełączanie
+   ciekawostek nie podskakuje. */
+.fact-content p { min-height: 5.7em; margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.45; }
+.fact-next-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: var(--moon);
+  font-size: .84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.fact-next-button span { transition: transform .2s ease; }
+.fact-next-button:hover span { transform: translateX(4px); }
+/* Kropki nawigacyjne siedzą w wierszu nagłówka (margin-left: auto), więc
+   nawet przy dużej liczbie ciekawostek tylko zawijają się — nigdy nie
+   nachodzą na nagłówek ani treść. */
+.fact-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
+  max-width: 55%;
+}
+.fact-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.24); }
+.fact-dots span.is-active { background: var(--star); box-shadow: 0 0 8px var(--star); }
+.warmup-quiz h2 { margin: 8px 0 10px; }
+.warmup-options { display: grid; gap: 7px; }
+.warmup-options button {
+  border: 1px solid rgba(169, 200, 247, .24);
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: rgba(4, 12, 40, .5);
+  color: var(--text);
+  text-align: left;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, background .18s ease;
+}
+.warmup-options button:not(:disabled):hover { transform: translateX(3px); border-color: var(--moon); background: rgba(139, 244, 255, .1); }
+.warmup-options button.is-correct { border-color: var(--green); background: rgba(118, 255, 200, .14); }
+.warmup-options button.is-wrong { border-color: var(--red); background: rgba(255, 125, 154, .13); }
+.warmup-options button.is-muted { opacity: .5; }
+.warmup-feedback { margin: 9px 0 0; font-size: .8rem; font-weight: 800; line-height: 1.35; animation: fact-pop .25s ease-out both; }
+.warmup-feedback.is-correct { color: var(--green); }
+.warmup-feedback.is-wrong { color: #ffd2a6; }
+@keyframes fact-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+/* Sekretna ciekawostka: dziecko odsłania piksele, zgaduje i dostaje nagrodę
+   od robota (nowa, dumna mina). Wnętrze karty jest siatką 2-kolumnową:
+   plansza pikseli po lewej, odpowiedzi po prawej — karta rośnie wszerz,
+   a nie w górę, więc ekran startowy się nie rozjeżdża. */
+.secret-fact-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  column-gap: 18px;
+  row-gap: 9px;
+}
+.secret-fact-card > .playground-heading,
+.secret-fact-card > h2,
+.secret-fact-card > .secret-fact-hint,
+.secret-fact-card > .warmup-feedback,
+.secret-fact-card > .secret-fact-reveal { grid-column: 1 / -1; }
+/* Po rozwiązaniu zagadki plansza i odpowiedzi ustępują miejsca nagrodzie:
+   duma robota + sekretna ciekawostka. Dzięki temu karta nie rośnie w górę. */
+.secret-fact-card:has(.secret-fact-reveal) .pixel-board,
+.secret-fact-card:has(.secret-fact-reveal) .warmup-options { display: none; }
+.secret-fact-card > h2 { margin: 3px 0 4px; color: #fff; font: 700 1.08rem/1.2 var(--font-display); }
+.secret-fact-hint { min-height: 2.2em; margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.pixel-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.pixel-scene {
+  position: relative;
+  width: min(250px, 100%);
+  margin-inline: auto;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(139, 244, 255, .16), transparent 68%),
+    linear-gradient(150deg, rgba(4, 12, 40, .95), rgba(9, 22, 62, .95));
+  box-shadow: inset 0 0 0 1px rgba(139, 244, 255, .22);
+}
+.pixel-art {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(52px, 7vw, 86px);
+  line-height: 1;
+  filter: drop-shadow(0 0 14px rgba(139, 244, 255, .35));
+}
+.pixel-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+.pixel-grid button {
+  border: 0;
+  padding: 0;
+  background: linear-gradient(145deg, rgba(12, 32, 78, .97), rgba(6, 16, 48, .97));
+  box-shadow: inset 0 0 0 1px rgba(139, 244, 255, .18);
+  color: rgba(139, 244, 255, .5);
+  font-size: .9rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: opacity .25s ease, background .18s ease, transform .18s ease, color .18s ease;
+}
+.pixel-grid button:not(:disabled):hover { background: rgba(139, 244, 255, .18); color: var(--moon); transform: scale(.93); }
+.pixel-grid button:disabled { cursor: default; }
+.pixel-grid button.is-open { opacity: 0; pointer-events: none; }
+.pixel-peeks { display: flex; justify-content: center; gap: 5px; }
+.pixel-peeks span {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: rgba(169, 200, 247, .25);
+  transition: background .2s ease, box-shadow .2s ease;
+}
+.pixel-peeks span.is-lit { background: var(--star); box-shadow: 0 0 10px var(--star); }
+.secret-fact-card .warmup-options { margin-top: 0; }
+.secret-fact-reveal {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 8px;
+  margin-top: 6px;
+  animation: fact-pop .3s ease-out both;
+}
+.secret-fact-reveal .fact-next-button { grid-column: 1 / -1; justify-self: center; margin-top: 2px; }
+/* the proud robot is the reward, so let the new expression be readable */
+.secret-fact-reveal .reaction-response .mascot { flex: 0 0 54px; width: 54px; height: 80px; }
+.secret-fact-reveal .reaction-response { gap: 12px; }
+.secret-fact-reveal .fact-content {
+  margin-top: 0;
+  border-left: 1px solid rgba(139, 244, 255, .18);
+  padding-left: 14px;
+  text-align: left;
+}
+.secret-fact-reveal .fact-content p { min-height: 0; }
+.reaction-response { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin-top: 8px; animation: fact-pop .25s ease-out both; }
+.reaction-response .mascot { flex: 0 0 42px; width: 42px; height: 62px; margin: 0; }
+.reaction-response .reaction-reply,
+.reaction-response .warmup-feedback { margin: 0; text-align: left; }
+.reaction-reply { color: var(--moon); font-size: .9rem; font-weight: 800; }
+.explorer-corner .mascot-spark,
+.explorer-corner .mascot-emotion-symbol { display: none; }
+.explorer-corner .fact-card,
+.explorer-corner .warmup-quiz { text-align: left; }
+
+/* Węższe ekrany: kącik pod robotem i wprowadzeniem, na całą szerokość. */
+@media (max-width: 1279px) {
+  .start-content:has(.explorer-corner) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "robot intro" "corner corner";
+  }
+}
+@media (max-width: 900px) {
+  .start-content:has(.explorer-corner) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "robot" "intro" "corner";
+    justify-items: center;
+    padding: 52px 18px 20px;
+  }
+  .start-content:has(.explorer-corner) .hero-high-five { width: 100%; }
+  .start-content:has(.explorer-corner) .mascot--hero { width: 96px; height: 150px; }
+  .explorer-corner { width: 100%; }
+}
+@media (max-width: 700px) {
+  .corner-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .corner-tab { font-size: .82rem; min-height: 54px; }
+  .corner-badges { text-align: center; }
+  .secret-fact-card { grid-template-columns: 1fr; row-gap: 10px; }
+  .secret-fact-reveal { grid-template-columns: 1fr; }
+  .secret-fact-reveal .fact-content { border-left: 0; border-top: 1px solid rgba(139, 244, 255, .18); padding: 10px 0 0; }
+  .pixel-scene { width: 100%; }
+}
+/* Niskie ekrany (laptopy): mniejsze elementy, żeby całość mieściła się w pionie. */
+@media (max-height: 940px) and (min-width: 1100px) {
+  .start-stage { padding: 16px 32px; }
+  .start-content:has(.explorer-corner) { padding: 28px 32px 16px; }
+  .start-content:has(.explorer-corner) .mascot--hero { height: clamp(160px, 25vh, 240px); }
+  .start-content:has(.explorer-corner) h1 { font-size: clamp(1.8rem, 2.3vw, 2.6rem); }
+  .start-content:has(.explorer-corner) .start-actions { margin-top: 16px; }
+  .explorer-corner { padding: 10px; gap: 8px; }
+  .corner-tab { min-height: 48px; font-size: .82rem; }
+  .corner-tab-emoji { font-size: 1.15rem; }
+  .corner-lessons .science-illustration svg { max-height: 120px; }
+  .fact-card, .warmup-quiz { padding: 12px 14px; }
+  .pixel-scene { width: min(190px, 100%); }
+  .fact-content p { min-height: 4.4em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fact-content, .warmup-feedback, .secret-fact-reveal, .reaction-response, .corner-tab-badge { animation: none; }
+  .corner-tab, .corner-panel, .fact-next-button span, .warmup-options button, .pixel-grid button, .pixel-peeks span { transition: none; }
 }

@@ -16,7 +16,9 @@ import {
 } from "../constants/scanner";
 
 import { speak } from "../utils/tts";
+import Mascot, { type MascotMood } from "../components/Mascot";
 import { ScienceIllustration } from "../components/ScienceIllustration";
+import { ExplorerCorner } from "../components/ExplorerCorner";
 import { ScienceChallenge, type ChallengeStage } from "../components/ScienceChallenge";
 import { addInteractionBonus, checkPredictionAnswer, getArtifactXp, getTotalXp, type PredictionCheckResult } from "../utils/scoring";
 
@@ -44,6 +46,61 @@ const heatmapQuizOptions = [
 
 
 
+// Mina robota-przewodnika dla każdego etapu misji.
+const stageMoods: Record<ScanStage, MascotMood> = {
+  idle: "helpful",
+  waiting: "helpful",
+  object_detected: "surprised",
+  prediction: "curious",
+  scanning: "thinking",
+  yolo_result: "happy",
+  heatmap_quiz: "curious",
+  gradcam_result: "helpful",
+  activation_grid: "thinking",
+  gemini_result: "thinking",
+  card_result: "celebrating",
+  error: "concerned",
+};
+
+const highFiveLines = [
+  "Piątka! 👋 Miło Cię widzieć, odkrywco!",
+  "Juhu! Gotowy na kosmiczną misję? 🚀",
+  "Ale masz moc! Kładziesz coś na skanerze? 🛰️",
+  "Jeszcze raz! Uwielbiam przybijać piątki. ✨",
+];
+
+/* Pierwszy kontakt z robotem: dziecko klika, robot odpowiada i sypią się iskry.
+   Stan żyje w tym małym komponencie, więc klik nie przerenderowuje strony. */
+function HeroHighFive() {
+  const [lineIndex, setLineIndex] = useState<number | null>(null);
+
+  const highFive = (event: React.MouseEvent<HTMLButtonElement>) => {
+    setLineIndex((current) => ((current ?? -1) + 1) % highFiveLines.length);
+    const rect = event.currentTarget.getBoundingClientRect();
+    confetti({
+      particleCount: 28,
+      spread: 62,
+      origin: {
+        x: (rect.left + rect.width / 2) / window.innerWidth,
+        y: rect.top / window.innerHeight,
+      },
+      colors: ["#8bf4ff", "#ffe78a", "#ff8ad8"],
+    });
+  };
+
+  return (
+    <div className="hero-high-five">
+      <Mascot variant="hero" mood="welcome" />
+      <button type="button" className="high-five-button" onClick={highFive}>
+        👋 Przybij piątkę!
+      </button>
+      {lineIndex !== null && (
+        <p key={lineIndex} className="high-five-line" role="status">{highFiveLines[lineIndex]}</p>
+      )}
+    </div>
+  );
+}
+
 function UnifiedTip({ stage, detail, hasCapturedImage }: { stage: ScanStage; detail: string; hasCapturedImage: boolean }) {
   const fact = scienceFacts[stage];
   
@@ -53,19 +110,21 @@ function UnifiedTip({ stage, detail, hasCapturedImage }: { stage: ScanStage; det
   }
 
   return (
-    <aside className="unified-tip" aria-label="Wskazówka systemu">
-      <div className="unified-tip-header">
-        <span className="unified-tip-emoji" aria-hidden="true">💡</span>
-        <p className="unified-tip-title">CZY WIEDZIAŁEŚ?</p>
-      </div>
-      <div className="unified-tip-content">
-        <p className="unified-tip-detail" aria-live="polite">{detail}</p>
-        {fact && (
-          <div className="unified-tip-fact">
-            <span className="unified-tip-fact-emoji" aria-hidden="true">{fact.emoji}</span>
-            <p><strong>{fact.title}:</strong> {bodyText}</p>
-          </div>
-        )}
+    <aside className="companion-tip" aria-label="Wskazówka od robota">
+      <Mascot mood={stageMoods[stage]} />
+      <div className="unified-tip companion-bubble">
+        <div className="unified-tip-header">
+          <p className="unified-tip-title">CZY WIEDZIAŁEŚ?</p>
+        </div>
+        <div className="unified-tip-content">
+          <p className="unified-tip-detail" aria-live="polite">{detail}</p>
+          {fact && (
+            <div className="unified-tip-fact">
+              <span className="unified-tip-fact-emoji" aria-hidden="true">{fact.emoji}</span>
+              <p><strong>{fact.title}:</strong> {bodyText}</p>
+            </div>
+          )}
+        </div>
       </div>
     </aside>
   );
@@ -925,25 +984,38 @@ export default function Scanner() {
 
       {!hasStarted ? (
         <section className="cosmic-stage start-stage">
-          <div className="start-orbit" aria-hidden="true">
-            <span /><span /><span />
+          <div className="start-orbit-clip" aria-hidden="true">
+            <div className="start-solar-system">
+              <div className="solar-orbit solar-orbit--one">
+                <span className="solar-planet solar-planet--star" />
+              </div>
+              <div className="solar-orbit solar-orbit--two">
+                <span className="solar-planet solar-planet--pink" />
+              </div>
+              <div className="solar-orbit solar-orbit--three">
+                <span className="solar-planet solar-planet--moon" />
+              </div>
+            </div>
           </div>
           <div className="start-content glass-panel">
-            <p className="cosmic-kicker">Skaner AI · Festiwal Nauki</p>
-            <h1>Kosmiczna misja małych odkrywców</h1>
-            <p className="stage-copy">{stageCopy.start}</p>
-            <ScienceIllustration stage="scanning" compact />
-            <div className="mission-preview" aria-label="Plan misji">
-              <span>01 · Zrób obserwację</span>
-              <span>02 · Poznaj AI</span>
-              <span>03 · Odkryj artefakt</span>
+            <HeroHighFive />
+            <div className="start-introduction">
+              <p className="cosmic-kicker">Skaner AI · Festiwal Nauki</p>
+              <h1>Kosmiczna misja małych odkrywców</h1>
+              <p className="stage-copy">{stageCopy.start}</p>
+              <div className="mission-preview" aria-label="Plan misji">
+                <span>01 · Zrób obserwację</span>
+                <span>02 · Poznaj AI</span>
+                <span>03 · Odkryj artefakt</span>
+              </div>
+              <div className="start-actions">
+                <button type="button" onClick={startMission} className="primary-button giant-button">
+                  Start misji
+                </button>
+                <span className={`server-pill ${serverOk ? "" : "is-error"}`}>{serverStatus}</span>
+              </div>
             </div>
-            <div className="start-actions">
-              <button type="button" onClick={startMission} className="primary-button giant-button">
-                Start misji
-              </button>
-              <span className={`server-pill ${serverOk ? "" : "is-error"}`}>{serverStatus}</span>
-            </div>
+            <ExplorerCorner />
           </div>
         </section>
       ) : (
@@ -968,6 +1040,7 @@ export default function Scanner() {
 
           <div className="stage-grid">
             <div className="stage-panel glass-panel">
+              {screenMode === "card" && <div className="mascot-success"><Mascot mood="celebrating" /><p>Misja zakończona!<small>Świetna robota, odkrywco.</small></p></div>}
               {screenMode !== "card" && (
                 <>
                   {missionStepIndex >= 0 && (

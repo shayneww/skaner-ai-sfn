@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 592 1141">
+  <!-- Rounded bearing fills the elbow as the two original shell pieces articulate. -->
+  <g stroke="#0b1836" stroke-width="4.5">
+    <circle cx="95" cy="685" r="22" fill="#b0c5d4"/>
+    <ellipse cx="93" cy="682" rx="16" ry="18" fill="#fff"/>
+    <path d="M83 686 Q94 694 106 685" fill="none" stroke="#179fe1" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>
