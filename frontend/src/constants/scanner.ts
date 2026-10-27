@@ -40,17 +40,17 @@ export const stageSubtitle: Partial<Record<ScanStage, string>> = {
 };
 
 export const ttsLines: Partial<Record<ScanStage, string>> = {
-  idle: "Cześć, Odkrywco! Rozpocznij misję i połóż swój przedmiot przed kamerą.",
-  waiting: "Czas na odkrycie! Połóż przedmiot przed kamerą i poczekaj chwilkę bez ruchu.",
-  object_detected: "Świetnie! Widzę ruch. Przygotuj przedmiot, zaraz zrobimy zdjęcie.",
-  prediction: "Jak myślisz, co zobaczy sztuczna inteligencja? Wpisz swój typ!",
-  scanning: "Twój typ zapisany! AI szuka cech przedmiotu, a ty spróbuj odnaleźć pionową linię.",
+  idle: "Witaj, młody odkrywco! Przygotuj się na kosmiczną misję ze sztuczną inteligencją.",
+  waiting: "Umieść przedmiot w polu kamery. Kiedy będziesz gotowy, zrób zdjęcie lub poczekaj bez ruchu.",
+  object_detected: "Przytrzymaj przedmiot nieruchomo. Za chwilę zrobię zdjęcie.",
+  prediction: "Zdjęcie gotowe! Jak myślisz, co zobaczy model? Wpisz swój typ.",
+  scanning: "Ciekawy typ. Sprawdźmy teraz odpowiedź sztucznej inteligencji. Rozpoczynam analizę zdjęcia.",
   yolo_result: "Mam wynik! Sprawdźmy wspólnie, czy sztuczna inteligencja może się pomylić.",
   heatmap_quiz: "A teraz zagadka. Co pokażą kolory na mapie aktywacji sieci?",
-  gradcam_result: "Ta kolorowa mapa pokazuje aktywacje sieci. Porównaj ją ze zdjęciem, przesuwając suwak do obu końców.",
-  activation_grid: "Zajrzyjmy głębiej. Uruchom po kolei piksele, cechy i rozpoznanie, aby poznać drogę informacji przez sieć.",
-  gemini_result: "Przygotowuję twoją Kartę Odkrywcy. Najpierw odróżnijmy fakt od kosmicznej fantazji.",
-  card_result: "Gotowe! Oto twoja Karta Odkrywcy. Obejrzyj znalezisko i wpisz imię odkrywcy.",
+  gradcam_result: "Czas sprawdzić mapę aktywacji. Kolory wyróżniają silniejsze aktywacje sieci. Przesuń suwak do obu końców i porównaj obrazy.",
+  activation_grid: "Informacja przechodzi przez kolejne warstwy. Dotknij po kolei pikseli, cech i rozpoznania.",
+  gemini_result: "Czas na historię twojego artefaktu. Zanim pokażę Kartę Odkrywcy, odróżnij fakt od fantazji.",
+  card_result: "Karta Odkrywcy jest gotowa! Obejrzyj znalezisko i wpisz imię odkrywcy.",
   error: "Ups, skanowanie się nie udało. Spróbujmy jeszcze raz.",
 };
 

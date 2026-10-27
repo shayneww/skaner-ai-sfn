@@ -11,13 +11,18 @@ const lessons: Partial<Record<ScanStage, { title: string; description: string; k
   card_result: { title: "Odkrycie zapisane!", description: "Zdjęcie, rozpoznanie i opowieść łączą się w twoją Kartę Odkrywcy.", kind: "story" },
 };
 
-export function ScienceIllustration({ stage, compact = false }: { stage: ScanStage; compact?: boolean }) {
+export function ScienceIllustration({ stage, compact = false, onActivate, activated = false }: {
+  stage: ScanStage;
+  compact?: boolean;
+  onActivate?: () => void;
+  activated?: boolean;
+}) {
   const lesson = lessons[stage];
   if (!lesson) return null;
 
   return (
     <figure key={stage} className={`science-illustration science-${lesson.kind} ${compact ? "is-compact" : ""}`}>
-      <svg viewBox="0 0 600 250" fill="none" aria-hidden="true" focusable="false">
+      <svg viewBox="0 0 600 250" fill="none" aria-hidden={onActivate ? undefined : true} focusable="false">
         <ellipse cx="300" cy="126" rx="270" ry="105" stroke="currentColor" strokeOpacity=".16" strokeDasharray="5 12" />
         <path d="M28 126H572" stroke="currentColor" strokeOpacity=".12" />
         <g className="science-stars" fill="var(--star)">
@@ -48,7 +53,15 @@ export function ScienceIllustration({ stage, compact = false }: { stage: ScanSta
           </g>
         )}
         {lesson.kind === "network" && (
-          <g>
+          <g role={onActivate ? "button" : undefined} tabIndex={onActivate ? 0 : undefined}
+            aria-label={onActivate ? "Przekaż cechy do kolejnej warstwy" : undefined}
+            aria-disabled={onActivate ? activated : undefined} pointerEvents={onActivate ? "all" : undefined}
+            onClick={onActivate} onKeyDown={onActivate ? event => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onActivate();
+              }
+            } : undefined}>
             {[0, 1, 2].map(layer => Array.from({ length: 4 }, (_, row) =>
               Array.from({ length: 4 }, (_, next) => (
                 <path className={row === next ? "science-signal" : undefined} style={{ animationDelay: `${layer * .3}s` }} key={`${layer}-${row}-${next}`} d={`M${120 + layer * 120} ${66 + row * 40} L${240 + layer * 120} ${66 + next * 40}`} stroke={layer === 1 ? "var(--pink)" : "var(--moon)"} strokeOpacity={row === next ? ".8" : ".14"} strokeWidth={row === next ? "2" : "1"} />
@@ -95,7 +108,9 @@ export function ScienceIllustration({ stage, compact = false }: { stage: ScanSta
       </svg>
       <figcaption>
         <strong>{lesson.title}</strong>
-        <span>{lesson.description}</span>
+        <span role={onActivate ? "status" : undefined}>{onActivate
+          ? activated ? "Cechy przekazane do kolejnej warstwy!" : "Dotknij schematu, aby przekazać cechy do kolejnej warstwy."
+          : lesson.description}</span>
       </figcaption>
     </figure>
   );

@@ -131,15 +131,28 @@ function UnifiedTip({ stage, detail, hasCapturedImage }: { stage: ScanStage; det
   );
 }
 
-function StageFlashBanner({ stage, flashKey }: { stage: ScanStage; flashKey: number }) {
+function FeatureHandoff() {
+  const [passed, setPassed] = useState(false);
+  const passedRef = useRef(false);
+  const passFeatures = useCallback(() => {
+    if (passedRef.current) return;
+    passedRef.current = true;
+    setPassed(true);
+    void speak("Cechy wędrują dalej przez sieć. Świetnie!", "feature-handoff", { replace: true });
+  }, []);
+
+  return <ScienceIllustration stage="activation_grid" onActivate={passFeatures} activated={passed} />;
+}
+
+function StageFlashBanner({ stage, flashKey, isTransitioning }: { stage: ScanStage; flashKey: number; isTransitioning: boolean }) {
   const meta = stageTransitions[stage];
   if (!meta) return null;
 
   return (
-    <div key={flashKey} className="stage-flash-banner" aria-hidden="true">
+    <div key={flashKey} className="stage-flash-banner" aria-hidden={stage === "activation_grid" && isTransitioning ? undefined : true}>
       <div className="science-transition-panel">
         <p className="stage-flash-label">{meta.emoji} {meta.label}</p>
-        <ScienceIllustration stage={stage} />
+        {stage === "activation_grid" && isTransitioning ? <FeatureHandoff /> : <ScienceIllustration stage={stage} />}
         <p className="stage-flash-kid">{meta.kidLine}</p>
         <span className="science-transition-track" />
       </div>
@@ -531,8 +544,8 @@ export default function Scanner() {
     clearHeatmapQuizTimeout();
     const generation = flowGenerationRef.current;
     void speak(isCorrect
-      ? "Dokładnie! Świetnie to rozgryzłeś. Zdobywasz dodatkowe punkty."
-      : "Niezła próba! Zobaczmy teraz, co pokazuje mapa.", "heatmap-answer", { replace: true });
+      ? "Brawo! Świetna odpowiedź."
+      : "Dobra próba. Zobaczmy, co pokazuje mapa.", "heatmap-answer", { replace: true });
     heatmapQuizTimeoutRef.current = setTimeout(() => {
       if (generation !== flowGenerationRef.current) return;
       heatmapQuizResolverRef.current?.();
@@ -648,6 +661,7 @@ export default function Scanner() {
         if (!cancelled && !isScanningRef.current && !capturedImageRef.current) {
           setProcessStage("waiting");
           setStageDetail(stageMessages.waiting);
+          void speak(ttsLines.waiting!, "camera-ready");
         }
       } catch (error) {
         if (cancelled) return;
@@ -675,25 +689,44 @@ export default function Scanner() {
   useEffect(() => { resultRef.current = result; }, [result]);
   
   useEffect(() => {
-    speech.enterStage(processStage);
+    // Motion and camera preparation share one context. A photo and its prediction share another.
+    const scope = processStage === "waiting" || (processStage === "object_detected" && !capturedImage)
+      ? "camera"
+      : processStage === "object_detected" ? "prediction" : processStage;
+    speech.enterStage(scope);
+    if (scope === "idle" || scope === "camera") return;
     let line = ttsLines[processStage];
     if (processStage === "object_detected" && capturedImage) {
-      line = "Świetnie, zdjęcie gotowe! Za chwilę zapytam cię, co może zobaczyć sztuczna inteligencja.";
+      line = ttsLines.prediction;
     }
     if (processStage === "yolo_result" && result) {
       const label = result.detections?.[0]?.label;
       const feedback = predictionResult === "correct"
-        ? "Świetny typ, zdobywasz dodatkowe punkty! "
-        : "Niezła próba! ";
+        ? "Brawo! Świetny typ. "
+        : predictionResult === "incorrect" ? "Dobra próba. Sprawdźmy wynik. " : "Sprawdźmy wynik. ";
       line = label && label !== "Nieznany artefakt"
-        ? `${feedback}AI rozpoznała: ${translateDetectionLabel(label)}.`
-        : "To nieznany artefakt. Model nie rozpoznał go wystarczająco pewnie.";
+        ? `${feedback}Sztuczna inteligencja rozpoznała: ${translateDetectionLabel(label)}. Czy model zawsze ma rację?`
+        : "Model nie jest pewien, co znajduje się na zdjęciu. To też może się zdarzyć. Czy model zawsze ma rację?";
     }
     if (processStage === "gradcam_result" && !result?.explanation_image) {
       line = "Tym razem mapa aktywacji nie jest dostępna. Za chwilę przejdziemy dalej.";
     }
-    if (line) void speak(line, "main");
-  }, [processStage, result, predictionResult, capturedImage]);
+    if (isStageActive === false) {
+      const transitionLines: Partial<Record<ScanStage, string>> = {
+        scanning: ttsLines.scanning,
+        yolo_result: "Model porównuje znalezione cechy z tym, czego nauczył się wcześniej.",
+        gradcam_result: "Mamy wynik. Teraz sprawdźmy mapę aktywacji sieci.",
+        activation_grid: result?.explanation_image
+          ? "Świetnie! Znalazłeś ważne cechy obrazu. Zobaczmy teraz, jak informacja wędruje dalej przez sieć."
+          : "Zobaczmy teraz, jak informacja wędruje przez kolejne warstwy sieci.",
+        gemini_result: "Analiza prawie zakończona. Został jeszcze jeden krok. Odróżnij fakt od fantazji.",
+      };
+      line = transitionLines[processStage] ?? line;
+    }
+    // Scanning has one continuous introduction, not a second one after the animation.
+    const id = isStageActive === false && processStage !== "scanning" ? "transition" : "main";
+    if (line) void speak(line, id, { pauseAfterMs: isStageActive === false ? 1100 : undefined });
+  }, [processStage, result, predictionResult, capturedImage, isStageActive]);
 
   useEffect(() => () => {
     flowGenerationRef.current += 1;
@@ -707,14 +740,14 @@ export default function Scanner() {
 
   useEffect(() => {
     if (leaderboardPosition !== null) {
-      void speak("Brawo! Misja zakończona. Twój wynik został zapisany w rankingu odkrywców.", "mission-complete");
+      void speak("Brawo! Misja zakończona. Możesz sprawdzić ranking albo rozpocząć kolejną misję.", "mission-complete", { replace: true });
     }
   }, [leaderboardPosition]);
 
   const startMission = () => {
     resetEducationState();
-    speech.enterStage("waiting");
-    void speak(ttsLines.waiting!, "main");
+    speech.enterStage("camera");
+    void speak("Witaj, młody odkrywco! Misja rozpoczęta. Przygotuj przedmiot do skanowania.", "mission-start", { immediate: true, pauseAfterMs: 1100 });
     setProcessStage("waiting");
     setHasStarted(true);
     setStageDetail(stageMessages.waiting);
@@ -741,6 +774,7 @@ export default function Scanner() {
     video.srcObject = stream;
     try {
       await video.play();
+      if (!isScanningRef.current && !capturedImageRef.current) void speak(ttsLines.waiting!, "camera-ready");
     } catch {
       /* ignore */
     }
@@ -748,6 +782,8 @@ export default function Scanner() {
 
   const resetScannerFlow = useCallback(() => {
     resetEducationState();
+    speech.enterStage("camera");
+    void speak("Nowa misja! Przygotuj kolejny przedmiot do skanowania.", "mission-start", { immediate: true });
     setLeaderboardPosition(null);
     setCardCountdown(null);
     setCapturedImage(null);
@@ -861,7 +897,10 @@ export default function Scanner() {
           if (!data || !Array.isArray(data.detections)) throw new Error("Odpowiedź skanera nie zawiera listy detekcji.");
           return data;
         })
-        .finally(() => clearTimeout(pendingMessageTimeout))
+        .finally(() => {
+          clearTimeout(pendingMessageTimeout);
+          if (generation === flowGenerationRef.current) speech.dismiss("analysis-wait");
+        })
         .then(
           (data) => ({ data, error: null }),
           (error: unknown) => ({ data: null, error })
@@ -870,6 +909,7 @@ export default function Scanner() {
       pendingMessageTimeout = setTimeout(() => {
         if (generation === flowGenerationRef.current && !controller.signal.aborted) {
           setStageDetail("Analiza nadal trwa. Możesz rozwiązać zadanie i spokojnie poczekać na wynik.");
+          void speak("Jeszcze chwila. Trwa analiza zdjęcia i przygotowanie historii twojego artefaktu.", "analysis-wait");
         }
       }, 12000);
 
@@ -1069,7 +1109,7 @@ export default function Scanner() {
       <div className="stars-layer" aria-hidden="true" />
       <canvas ref={canvasRef} className="hidden" />
 
-      {hasStarted && <StageFlashBanner stage={processStage} flashKey={stageFlashKey} />}
+      {hasStarted && <StageFlashBanner stage={processStage} flashKey={stageFlashKey} isTransitioning={!isStageActive} />}
 
       <header className="global-header">
         <img src={usLogo} alt="Logo Uniwersytetu Śląskiego" className="header-logo" />

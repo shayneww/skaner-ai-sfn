@@ -1,16 +1,22 @@
+export type SpeechOptions = { replace?: boolean; immediate?: boolean; pauseAfterMs?: number };
+
 /** Serializes Supertonic playback within a mission and stage. */
 export class SpeechQueue {
-  private pending: { text: string; resolve: () => void }[] = [];
+  private pending: { key: string; text: string; pauseAfterMs: number; resolve: () => void }[] = [];
   private seen = new Map<string, Promise<void>>();
-  private active: { finish: () => void } | null = null;
+  private active: { key: string; finish: () => void } | null = null;
   private scope = "idle";
   private serial = 0;
   private idleWaiters: (() => void)[] = [];
+  private pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  private nextPlaybackAt = 0;
+  private pauseMs: number;
 
   private createAudio: (url: string) => HTMLAudioElement;
 
-  constructor(createAudio = (url: string) => new Audio(url)) {
+  constructor(createAudio = (url: string) => new Audio(url), pauseMs = 650) {
     this.createAudio = createAudio;
+    this.pauseMs = pauseMs;
   }
 
   /** Narration follows the screen; stage changes never wait for playback. */
@@ -20,7 +26,7 @@ export class SpeechQueue {
     this.scope = stage;
   }
 
-  speak(text: string, id = `interaction-${++this.serial}`, options: { replace?: boolean } = {}): Promise<void> {
+  speak(text: string, id = `interaction-${++this.serial}`, options: SpeechOptions = {}): Promise<void> {
     const key = `${this.scope}:${id}`;
     const previous = this.seen.get(key);
     if (previous) return previous;
@@ -29,9 +35,10 @@ export class SpeechQueue {
     let resolve!: () => void;
     const done = new Promise<void>((finish) => { resolve = finish; });
     this.seen.set(key, done);
-    this.pending.push({ text, resolve });
-    // Let React StrictMode cleanup invalidate an effect before any audio request starts.
-    queueMicrotask(() => this.playNext());
+    this.pending.push({ key, text, pauseAfterMs: options.pauseAfterMs ?? this.pauseMs, resolve });
+    // The first mission audio starts inside the click gesture; effects stay deferred for StrictMode.
+    if (options.immediate) this.playNext();
+    else queueMicrotask(() => this.playNext());
     return done;
   }
 
@@ -40,13 +47,28 @@ export class SpeechQueue {
     return new Promise((resolve) => this.idleWaiters.push(resolve));
   }
 
+  /** Remove a status update once its operation has finished. */
+  dismiss(id: string) {
+    const key = `${this.scope}:${id}`;
+    this.pending = this.pending.filter((item) => {
+      if (item.key !== key) return true;
+      item.resolve();
+      return false;
+    });
+    if (this.active?.key === key) this.active.finish();
+    this.notifyIdle();
+  }
+
   reset() {
     this.cancel();
     this.seen.clear();
     this.scope = "idle";
+    this.nextPlaybackAt = 0;
   }
 
   private cancel() {
+    if (this.pauseTimer !== null) clearTimeout(this.pauseTimer);
+    this.pauseTimer = null;
     for (const item of this.pending.splice(0)) item.resolve();
     this.active?.finish();
     this.notifyIdle();
@@ -59,7 +81,15 @@ export class SpeechQueue {
   }
 
   private playNext() {
-    if (this.active) return;
+    if (this.active || this.pauseTimer !== null) return;
+    const remaining = this.nextPlaybackAt - Date.now();
+    if (this.pending.length && remaining > 0) {
+      this.pauseTimer = setTimeout(() => {
+        this.pauseTimer = null;
+        this.playNext();
+      }, remaining);
+      return;
+    }
     const item = this.pending.shift();
     if (!item) { this.notifyIdle(); return; }
     let audio: HTMLAudioElement;
@@ -83,10 +113,11 @@ export class SpeechQueue {
       audio.removeAttribute("src");
       audio.load();
       this.active = null;
+      this.nextPlaybackAt = Date.now() + item.pauseAfterMs;
       item.resolve();
       this.playNext();
     };
-    this.active = { finish };
+    this.active = { key: item.key, finish };
     audio.onended = finish;
     audio.onerror = finish;
     try {
@@ -102,4 +133,4 @@ export class SpeechQueue {
 }
 
 export const speech = new SpeechQueue();
-export const speak = (text: string, id?: string, options?: { replace?: boolean }) => speech.speak(text, id, options);
+export const speak = (text: string, id?: string, options?: SpeechOptions) => speech.speak(text, id, options);

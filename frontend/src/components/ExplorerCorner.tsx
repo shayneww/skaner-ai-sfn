@@ -102,7 +102,7 @@ function HowAiWorks() {
     setLessonIndex(next);
     speech.enterStage(`corner-lesson-${next}`);
     const fact = scienceFacts[lessonStages[next]];
-    if (fact) void speak(`${fact.title}. ${fact.body}`);
+    if (fact) void speak(fact.title);
   };
   return (
     <div className="corner-lessons">
@@ -200,7 +200,7 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
   const choose = (id: string) => {
     if (answer) return;
     setAnswer(id);
-    void speak(id === item.correctId ? "Dokładnie! Świetnie to rozgryzłeś." : "Niezła próba! Sprawdźmy odpowiedź razem.");
+    void speak(id === item.correctId ? "Brawo! Świetna odpowiedź." : "Dobra próba. Sprawdź właściwą odpowiedź na ekranie.", `warmup-answer-${questionIndex}`, { replace: true });
     if (id === item.correctId) {
       setScore((value) => value + 1);
       confetti({ particleCount: 45, spread: 65, origin: { y: 0.72 }, colors: ["#8bf4ff", "#ffe78a", "#ff8ad8"] });
@@ -211,6 +211,7 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
   const next = () => {
     setQuestionIndex((questionIndex + 1) % warmupQuestions.length);
     speech.enterStage(`corner-quiz-${(questionIndex + 1) % warmupQuestions.length}`);
+    void speak(warmupQuestions[(questionIndex + 1) % warmupQuestions.length].question, "question", { replace: true });
     if (isLast) setScore(0);
     setAnswer(null);
   };
@@ -279,15 +280,16 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
       setSolved(true);
       onSolved();
       confetti({ particleCount: 48, spread: 72, origin: { y: 0.7 }, colors: ["#8bf4ff", "#ffe78a", "#ff8ad8", "#76ffc8"] });
-      speak("Brawo! Odblokowałeś sekretną ciekawostkę.");
+      void speak("Brawo! Odblokowałeś sekretną ciekawostkę.", "puzzle-solved", { replace: true });
       return;
     }
     setWrongTries([...wrongTries, id]);
-    void speak("Prawie! Odsłoń kolejne piksele i spróbuj jeszcze raz.");
+    void speak("Dobra próba. Odsłoń kolejne piksele i spróbuj jeszcze raz.", `puzzle-answer-${id}`, { replace: true });
   };
 
   const nextPuzzle = () => {
-    speech.enterStage("corner-secret");
+    speech.enterStage(`corner-secret-${(puzzleIndex + 1) % pixelPuzzles.length}`);
+    void speak("Kolejna zagadka. Odsłoń piksele i spróbuj rozpoznać przedmiot.", "question", { replace: true });
     setPuzzleIndex((current) => (current + 1) % pixelPuzzles.length);
     setOpenTiles([]);
     setWrongTries([]);
@@ -404,7 +406,10 @@ export function ExplorerCorner() {
 
   const earnBadge = (tab: CornerTab) => setBadges((current) => (current.includes(tab) ? current : [...current, tab]));
   const selectTab = (tab: CornerTab) => {
-    speech.enterStage(`corner-${tab}`);
+    if (tab !== activeTab) {
+      speech.enterStage(`corner-${tab}`);
+      if (tab === "quiz") void speak(warmupQuestions[0].question, "question");
+    }
     setActiveTab(tab);
   };
 

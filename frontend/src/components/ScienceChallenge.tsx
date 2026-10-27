@@ -82,13 +82,16 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
 
   useEffect(() => {
     if (solved) {
-      void speak(`${correct ? "Dokładnie! Świetnie to rozgryzłeś." : "Prawie! Spróbuj jeszcze raz."} ${correct ? challenge.explanation : challenge.hint}`, `lesson-answer-${stage}-${attemptRef.current}-${answer}-${activatedLayers}`, { replace: true });
+      const feedback = correct
+        ? stage === "activation_grid" ? "Brawo! Przeszedłeś przez kolejne etapy przetwarzania informacji." : "Brawo! Świetna odpowiedź."
+        : "Dobra próba. Sprawdź podpowiedź i spróbuj ponownie.";
+      void speak(feedback, `lesson-answer-${stage}-${attemptRef.current}-${answer}-${activatedLayers}`, { replace: true });
     }
   }, [solved, correct, challenge.explanation, challenge.hint, stage, answer, activatedLayers]);
 
   const showHint = () => {
     setHint(challenge.hint);
-    speak(challenge.hint);
+    void speak(challenge.hint, `hint-${stage}-${attemptRef.current}`, { replace: true });
   };
 
   const retry = () => {
@@ -96,7 +99,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
     setAnswer(null);
     setHint(challenge.hint);
     headingRef.current?.focus({ preventScroll: true });
-    speak(challenge.hint);
+    void speak(challenge.hint, `retry-${stage}-${attemptRef.current}`, { replace: true });
   };
 
   const compareLayers = (value: number) => {
@@ -120,7 +123,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
             <span>Zadanie {challengeStages.indexOf(stage) + 1} z {challengeStages.length}</span>
           </div>
           <div className="challenge-help-controls">
-            <button type="button" onClick={() => speak(instruction)} aria-label="Odsłuchaj ponownie instrukcję" title="Odsłuchaj instrukcję">🔊</button>
+            <button type="button" onClick={() => speak(instruction, undefined, { replace: true })} aria-label="Odsłuchaj ponownie instrukcję" title="Odsłuchaj instrukcję">🔊</button>
             <button type="button" onClick={showHint} aria-label="Pokaż i przeczytaj podpowiedź" title="Podpowiedź">?</button>
           </div>
           <span>Bonus misji: <strong>{bonusXp} XP</strong></span>
@@ -171,7 +174,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
               <button key={label} type="button" className={`challenge-station ${index < activatedLayers ? "is-powered" : ""} ${index === activatedLayers ? "is-next" : ""}`} disabled={index < activatedLayers || solved} aria-label={`${index + 1}. ${label}`} onClick={() => {
                 if (index === activatedLayers) {
                   setActivatedLayers(index + 1);
-                  if (index < 2) void speak(`Świetnie! Teraz uruchom stację: ${["Piksele", "Cechy", "Rozpoznanie"][index + 1]}.`, `station-${index}`);
+                  if (index < 2) void speak(`Teraz uruchom stację: ${["Piksele", "Cechy", "Rozpoznanie"][index + 1]}.`, `station-${index}`, { replace: true });
                   setHint(index < 2 ? `Sygnał dotarł! Teraz uruchom stację: ${["Piksele", "Cechy", "Rozpoznanie"][index + 1]}.` : "");
                 } else {
                   setHint(`Najpierw uruchom stację: ${["Piksele", "Cechy", "Rozpoznanie"][activatedLayers]}.`);

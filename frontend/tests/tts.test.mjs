@@ -3,14 +3,14 @@ import test from "node:test";
 import { SpeechQueue } from "../src/utils/tts.ts";
 
 const flush = () => new Promise((resolve) => queueMicrotask(resolve));
-function fixture(play = () => Promise.resolve()) {
+function fixture(play = () => Promise.resolve(), pauseMs = 0) {
   const audios = [];
   const queue = new SpeechQueue((url) => {
     const audio = { url, onended: null, onerror: null, paused: false,
       play, pause() { this.paused = true; }, removeAttribute() {}, load() {} };
     audios.push(audio);
     return audio;
-  });
+  }, pauseMs);
   return { queue, audios };
 }
 
@@ -122,4 +122,74 @@ test("answer feedback replaces obsolete questions and hints, without interruptin
   assert.equal(audios[1].paused, false);
   audios[1].onended();
   await feedback;
+});
+
+test("narration pauses between sentences and a stage change discards waiting audio", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { queue, audios } = fixture(undefined, 650);
+  queue.enterStage("prediction");
+  queue.speak("Question", "main");
+  const oldHint = queue.speak("Old hint", "hint");
+  await flush();
+  audios[0].onended();
+  t.mock.timers.tick(649);
+  assert.equal(audios.length, 1);
+  queue.enterStage("scanning");
+  const current = queue.speak("Start analysis", "main");
+  await flush();
+  t.mock.timers.tick(1);
+  assert.equal(audios.length, 2);
+  assert.match(decodeURIComponent(audios[1].url), /Start analysis/);
+  audios[1].onended();
+  await Promise.all([oldHint, current, queue.whenIdle()]);
+});
+
+test("reset cancels a narration pause and starts the next mission cleanly", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { queue, audios } = fixture(undefined, 650);
+  queue.speak("First", "main");
+  const obsolete = queue.speak("Old mission", "hint");
+  await flush();
+  audios[0].onended();
+  queue.reset();
+  const next = queue.speak("New mission", "main");
+  await flush();
+  assert.equal(audios.length, 2);
+  t.mock.timers.tick(650);
+  assert.equal(audios.length, 2);
+  audios[1].onended();
+  await Promise.all([obsolete, next, queue.whenIdle()]);
+});
+
+test("finished operations dismiss queued and active waiting messages without cancelling quiz feedback", async () => {
+  const { queue, audios } = fixture();
+  queue.speak("Quiz feedback", "answer");
+  const waiting = queue.speak("Still processing", "analysis-wait");
+  await flush();
+  queue.dismiss("analysis-wait");
+  await waiting;
+  assert.equal(audios[0].paused, false);
+  audios[0].onended();
+  assert.equal(audios.length, 1);
+  const active = queue.speak("Processing", "another-wait");
+  await flush();
+  queue.dismiss("another-wait");
+  await active;
+  assert.equal(audios[1].paused, true);
+  await queue.whenIdle();
+});
+
+test("a larger transition uses its own narration pause without delaying other work", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { queue, audios } = fixture(undefined, 650);
+  queue.speak("Transition", "transition", { pauseAfterMs: 1100 });
+  const instruction = queue.speak("Task", "main");
+  await flush();
+  audios[0].onended();
+  t.mock.timers.tick(1099);
+  assert.equal(audios.length, 1);
+  t.mock.timers.tick(1);
+  assert.equal(audios.length, 2);
+  audios[1].onended();
+  await instruction;
 });

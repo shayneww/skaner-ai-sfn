@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import { SpeechQueue } from "../src/utils/tts.ts";
-import { ttsLines, scanStageDurationsMs } from "../src/constants/scanner.ts";
+import { ttsLines, stageMessages, scanStageDurationsMs } from "../src/constants/scanner.ts";
 import { yoloModels } from "../src/constants/models.ts";
 import { wait, getMissionStepIndex } from "../src/utils/scanner.ts";
 
@@ -22,8 +22,11 @@ function extract(predicate, context) {
 function callback(name, context) {
   return extract((node) => ts.isArrowFunction(node) && ts.isCallExpression(node.parent) && ts.isVariableDeclaration(node.parent.parent) && node.parent.parent.name.getText(source) === name, context);
 }
+function action(name, context) {
+  return extract((node) => ts.isArrowFunction(node) && ts.isVariableDeclaration(node.parent) && node.parent.name.getText(source) === name, context);
+}
 function narrate(context) {
-  return extract((node) => ts.isArrowFunction(node) && ts.isCallExpression(node.parent) && node.parent.expression.getText(source) === "useEffect" && node.body.getText(source).includes("speech.enterStage"), context)();
+  return extract((node) => ts.isArrowFunction(node) && ts.isCallExpression(node.parent) && node.parent.expression.getText(source) === "useEffect" && node.body.getText(source).includes("speech.enterStage"), { isStageActive: true, ...context })();
 }
 function audioFixture() {
   const lines = [];
@@ -32,11 +35,135 @@ function audioFixture() {
     const audio = { onended: null, onerror: null, pause() {}, removeAttribute() {}, load() {},
       play() { queueMicrotask(() => audio.onended?.()); return Promise.resolve(); } };
     return audio;
-  });
+  }, 0);
   return { speech, lines };
 }
 const noop = () => {};
 const result = { detections: [{ label: "cell phone", confidence: 0.9 }], explanation_image: "data:image/jpeg;base64,test", artifact: { name: "Skarb", xp: 120 } };
+
+test("Start mission requests Supertonic synchronously in the click and rerenders do not replay it", async () => {
+  const { speech, lines } = audioFixture();
+  const stages = [];
+  const start = action("startMission", {
+    speech, speak: speech.speak.bind(speech), ttsLines, stageMessages,
+    resetEducationState: () => speech.reset(), setProcessStage: (stage) => stages.push(stage),
+    setHasStarted: noop, setStageDetail: noop,
+  });
+  start();
+  assert.match(lines[0], /Witaj.*Misja rozpoczęta/);
+  assert.deepEqual(stages, ["waiting"]);
+  const context = { speech, speak: speech.speak.bind(speech), ttsLines, result: null, predictionResult: null, capturedImage: null };
+  for (const stage of ["waiting", "object_detected", "waiting"]) narrate({ ...context, processStage: stage });
+  await speech.whenIdle();
+  assert.equal(lines.length, 1);
+});
+
+test("ready camera speaks preparation and photo instructions without waiting for narration", async () => {
+  const { speech, lines } = audioFixture();
+  speech.enterStage("camera");
+  const stream = { getTracks: () => [] };
+  const startCamera = action("startCamera", {
+    cancelled: false, streamRef: { current: null },
+    navigator: { mediaDevices: { getUserMedia: async () => stream } }, attachStream: async () => {},
+    isScanningRef: { current: false }, capturedImageRef: { current: null },
+    setProcessStage: noop, setStageDetail: noop, stageMessages, ttsLines,
+    speak: speech.speak.bind(speech),
+  });
+  await startCamera();
+  await speech.whenIdle();
+  assert.match(lines[0], /Umieść przedmiot w polu kamery/);
+  assert.match(lines[0], /Kiedy będziesz gotowy, zrób zdjęcie/);
+});
+
+test("camera movement keeps the starting audio alive while synthesis is still pending", async () => {
+  const audios = [];
+  const speech = new SpeechQueue(() => {
+    const audio = { onended: null, onerror: null, paused: false,
+      play: () => new Promise(() => {}), pause() { this.paused = true; }, removeAttribute() {}, load() {} };
+    audios.push(audio);
+    return audio;
+  }, 0);
+  const context = { speech, speak: speech.speak.bind(speech), ttsLines, capturedImage: null, result: null, predictionResult: null };
+  narrate({ ...context, processStage: "waiting" });
+  const start = speech.speak("Witaj, młody odkrywco! Misja rozpoczęta.", "mission-start");
+  await Promise.resolve();
+  narrate({ ...context, processStage: "object_detected" });
+  const cancelled = audios[0].paused;
+  speech.reset();
+  await start;
+  assert.equal(cancelled, false);
+});
+
+test("a captured photo is audible even when movement already used the stage main ID", async () => {
+  const { speech, lines } = audioFixture();
+  const context = { speech, speak: speech.speak.bind(speech), ttsLines, result: null, predictionResult: null };
+  narrate({ ...context, capturedImage: null, processStage: "object_detected" });
+  await speech.whenIdle();
+  narrate({ ...context, capturedImage: "photo", processStage: "object_detected" });
+  await speech.whenIdle();
+  assert.match(lines.at(-1), /Zdjęcie gotowe/);
+});
+
+test("automatic photo and immediate prediction share one valid question without cancelling or repeating it", async () => {
+  const { speech, lines } = audioFixture();
+  const context = { speech, speak: speech.speak.bind(speech), ttsLines, result: null, predictionResult: null, capturedImage: "photo" };
+  narrate({ ...context, processStage: "object_detected" });
+  narrate({ ...context, processStage: "prediction" });
+  narrate({ ...context, processStage: "prediction" });
+  await speech.whenIdle();
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /Zdjęcie gotowe.*Jak myślisz/);
+});
+
+test("prediction feedback stays valid when the analysis animation becomes interactive", async () => {
+  const audios = [];
+  const speech = new SpeechQueue((url) => {
+    const audio = { url, paused: false, onended: null, onerror: null,
+      play: () => new Promise(() => {}), pause() { this.paused = true; }, removeAttribute() {}, load() {} };
+    audios.push(audio);
+    return audio;
+  }, 0);
+  const context = { speech, speak: speech.speak.bind(speech), ttsLines, result: null, predictionResult: null, capturedImage: "photo", processStage: "scanning" };
+  narrate({ ...context, isStageActive: false });
+  await Promise.resolve();
+  narrate({ ...context, isStageActive: true });
+  const cancelled = audios[0].paused;
+  const text = decodeURIComponent(audios[0].url);
+  speech.reset();
+  assert.equal(cancelled, false);
+  assert.match(text, /Ciekawy typ.*Rozpoczynam analizę/);
+  assert.equal(audios.length, 1);
+});
+
+test("map to neurons has one transition message followed by the existing stations instruction", async () => {
+  const { speech, lines } = audioFixture();
+  const context = { speech, speak: speech.speak.bind(speech), ttsLines, result, predictionResult: null, capturedImage: "photo", processStage: "activation_grid" };
+  narrate({ ...context, isStageActive: false });
+  narrate({ ...context, isStageActive: false });
+  await speech.whenIdle();
+  assert.match(lines[0], /Znalazłeś ważne cechy obrazu.*informacja wędruje dalej/);
+  narrate({ ...context, isStageActive: true });
+  narrate({ ...context, isStageActive: true });
+  await speech.whenIdle();
+  assert.equal(lines.length, 2);
+  assert.match(lines[1], /kolejne warstwy/);
+});
+
+test("optional feature handoff awards zero XP, is idempotent and does not await audio", () => {
+  let passed = false, utterances = 0;
+  const artifact = { xp: 120 }, bonusXp = { current: 25 };
+  const passFeatures = callback("passFeatures", {
+    passedRef: { current: false }, setPassed: (value) => { passed = value; },
+    speak: () => { utterances++; return new Promise(() => {}); },
+    artifact, bonusXpRef: bonusXp, addEducationBonus: () => assert.fail("Handoff cannot award XP"),
+  });
+  assert.equal(passFeatures(), undefined);
+  passFeatures();
+  assert.equal(passed, true);
+  assert.equal(utterances, 1);
+  assert.equal(artifact.xp, 120);
+  assert.equal(bonusXp.current, 25);
+});
 
 test("real narration effect runs once per stage, translates labels and never reveals result early", async () => {
   const { speech, lines } = audioFixture();
@@ -46,8 +173,9 @@ test("real narration effect runs once per stage, translates labels and never rev
     narrate({ ...context, processStage: stage });
     narrate({ ...context, processStage: stage });
     await speech.whenIdle();
-    assert.equal(lines.length, before + 1, stage);
-    assert.equal(lines.at(-1).includes("telefon"), stage === "yolo_result");
+    const hasNarration = !["idle", "waiting", "object_detected"].includes(stage);
+    assert.equal(lines.length, before + Number(hasNarration), stage);
+    if (hasNarration) assert.equal(lines.at(-1).includes("telefon"), stage === "yolo_result");
   }
   assert.equal(lines.some((line) => line.includes("cell phone")), false);
 });
@@ -65,7 +193,7 @@ test("actual scan orchestration preserves stage order through ranking, reset and
   };
   const run = callback("handleScan", {
     capturedImage: "image", isScanningRef: scanning, flowGenerationRef: generation, scanAbortRef: { current: null },
-    speech: { whenIdle: () => assert.fail("Narration must not gate the scan") },
+    speech: { whenIdle: () => assert.fail("Narration must not gate the scan"), dismiss: noop },
     setIsStageActive: noop, setProcessStage: setStage, setStageDetail: noop, bumpStageTransition: noop,
     wait: async () => {}, scanStageDurationsMs,
     waitForScienceChallenge: async () => {},
@@ -97,7 +225,7 @@ test("actual scan orchestration preserves stage order through ranking, reset and
   assert.deepEqual(stages, [...["waiting", "object_detected", ...expected], ...["waiting", "object_detected", ...expected]]);
   assert.deepEqual(requests, ["/api/detect?model_name=yolox_tiny", "/api/detect?model_name=yolox_tiny"]);
   assert.deepEqual(rankings, [120, 120]);
-  assert.equal(lines.length, 20);
+  assert.equal(lines.length, 16);
 });
 
 test("reset during an awaited transition prevents stale stage and ranking updates", async () => {
@@ -150,7 +278,7 @@ function controlledScan(overrides = {}) {
   const context = {
     capturedImage: "image", isScanningRef: { current: false }, flowGenerationRef: { current: 1 },
     scanAbortRef: { current: null }, selectedModelRef: { current: "yolov8" },
-    speech: { whenIdle: () => assert.fail("Audio cannot block scan orchestration") },
+    speech: { whenIdle: () => assert.fail("Audio cannot block scan orchestration"), dismiss: noop }, speak: noop,
     setProcessStage: (stage) => stages.push(stage), setStageDetail: (detail) => details.push(detail),
     setIsStageActive: noop, bumpStageTransition: noop, wait: async () => {}, scanStageDurationsMs,
     waitForPredictionAnswer: async () => "telefon", waitForScienceChallenge: async () => {},
@@ -168,6 +296,34 @@ function controlledScan(overrides = {}) {
   return { context, stages, details, requests, rankings, timers, run: callback("handleScan", context) };
 }
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
+test("feature handoff follows the completed backend response and never gates the next stage on its audio", async () => {
+  let receivedBackendResponse = false, interactions = 0;
+  const passFeatures = callback("passFeatures", {
+    passedRef: { current: false }, setPassed: noop,
+    speak: () => { interactions++; return new Promise(() => {}); },
+  });
+  const harness = controlledScan();
+  const fetchResult = harness.context.fetch;
+  harness.context.fetch = async (url, options) => {
+    const response = await fetchResult(url, options);
+    if (url.startsWith("/api/detect")) receivedBackendResponse = true;
+    return response;
+  };
+  harness.context.setProcessStage = (stage) => {
+    harness.stages.push(stage);
+    if (stage === "activation_grid") {
+      assert.equal(receivedBackendResponse, true);
+      passFeatures();
+    }
+  };
+  await callback("handleScan", harness.context)();
+  assert.equal(interactions, 1);
+  assert.equal(harness.stages.at(-1), "card_result");
+  assert.equal(harness.requests.length, 1);
+  assert.deepEqual(harness.rankings, ["saved"]);
+  assert.equal(result.artifact.xp, 120);
+});
 
 test("prediction and lesson completion do not wait for audio", () => {
   let answer, completed;
@@ -190,7 +346,11 @@ test("prediction and lesson completion do not wait for audio", () => {
 test("a slow detect request stays scanning, keeps its status separate and suppresses duplicate scans", async () => {
   let finish;
   const pending = new Promise((resolve) => { finish = resolve; });
-  const harness = controlledScan();
+  const utterances = [], dismissed = [];
+  const harness = controlledScan({
+    speak: (...args) => utterances.push(args),
+    speech: { dismiss: (id) => dismissed.push(id), whenIdle: () => assert.fail("Narration cannot gate analysis") },
+  });
   harness.context.fetch = async (url, options) => {
     if (url === "image") return { blob: async () => new Blob(["image"]) };
     harness.requests.push({ url, options });
@@ -201,13 +361,17 @@ test("a slow detect request stays scanning, keeps its status separate and suppre
   await flush();
   assert.deepEqual(harness.stages, ["scanning"]);
   assert.equal(harness.requests.length, 1);
+  assert.deepEqual(utterances, []);
   harness.timers.find((timer) => timer.ms === 12000).fn();
   assert.match(harness.details.at(-1), /Analiza nadal trwa/);
+  assert.equal(utterances.length, 1);
+  assert.equal(utterances[0][1], "analysis-wait");
   await run();
   assert.equal(harness.requests.length, 1);
   finish({ ok: true, json: async () => result });
   await mission;
   assert.equal(harness.stages.at(-1), "card_result");
+  assert.deepEqual(dismissed, ["analysis-wait"]);
 });
 
 for (const model of yoloModels) {
