@@ -40,23 +40,25 @@ export const stageSubtitle: Partial<Record<ScanStage, string>> = {
 };
 
 export const ttsLines: Partial<Record<ScanStage, string>> = {
-  waiting: "Połóż przedmiot.",
-  object_detected: "Wykryto obiekt.",
-  prediction: "Zgadnij, co zobaczy sztuczna inteligencja.",
-  scanning: "Skanowanie.",
-  yolo_result: "Rozpoznano przedmioty.",
-  heatmap_quiz: "Co pokaże mapa cieplna?",
-  gradcam_result: "Analiza mapy ciepła.",
-  activation_grid: "Neurony.",
-  gemini_result: "Tworzenie opowieści.",
-  card_result: "Karta gotowa.",
+  idle: "Cześć, Odkrywco! Rozpocznij misję i połóż swój przedmiot przed kamerą.",
+  waiting: "Czas na odkrycie! Połóż przedmiot przed kamerą i poczekaj chwilkę bez ruchu.",
+  object_detected: "Świetnie! Widzę ruch. Przygotuj przedmiot, zaraz zrobimy zdjęcie.",
+  prediction: "Jak myślisz, co zobaczy sztuczna inteligencja? Wpisz swój typ!",
+  scanning: "Twój typ zapisany! AI szuka cech przedmiotu, a ty spróbuj odnaleźć pionową linię.",
+  yolo_result: "Mam wynik! Sprawdźmy wspólnie, czy sztuczna inteligencja może się pomylić.",
+  heatmap_quiz: "A teraz zagadka. Co pokażą kolory na mapie aktywacji sieci?",
+  gradcam_result: "Ta kolorowa mapa pokazuje aktywacje sieci. Porównaj ją ze zdjęciem, przesuwając suwak do obu końców.",
+  activation_grid: "Zajrzyjmy głębiej. Uruchom po kolei piksele, cechy i rozpoznanie, aby poznać drogę informacji przez sieć.",
+  gemini_result: "Przygotowuję twoją Kartę Odkrywcy. Najpierw odróżnijmy fakt od kosmicznej fantazji.",
+  card_result: "Gotowe! Oto twoja Karta Odkrywcy. Obejrzyj znalezisko i wpisz imię odkrywcy.",
+  error: "Ups, skanowanie się nie udało. Spróbujmy jeszcze raz.",
 };
 
 export const missionSteps = [
   { label: "Skanowanie znaleziska", hint: "Utworzenie mapy cech", emoji: "🔎" },
-  { label: "Aktywacja neuronów", hint: "Przetworzenie informacji przez AI", emoji: "🧠" },
   { label: "Rozpoznanie obiektu", hint: "Klasyfikacja rozpoznanego obiektu", emoji: "🎯" },
   { label: "Mapa ciepła", hint: "Wytłumaczenie decyzji Sztucznej Inteligencji", emoji: "🔥" },
+  { label: "Aktywacja neuronów", hint: "Przetworzenie informacji przez AI", emoji: "🧠" },
   { label: "Karta odkrywcy", hint: "Wpis znaleziska do bazy danych", emoji: "✨" },
 ] as const;
 

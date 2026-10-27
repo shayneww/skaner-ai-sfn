@@ -2,7 +2,8 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import confetti from "canvas-confetti";
 import Mascot, { type MascotMood } from "./Mascot";
 import { ScienceIllustration } from "./ScienceIllustration";
-import { speak } from "../utils/tts";
+import { speak, speech } from "../utils/tts";
+import { scienceFacts } from "../constants/scanner";
 import type { ScanStage } from "../types/scanner";
 
 /* Kącik małego odkrywcy na ekranie startowym.
@@ -92,10 +93,17 @@ const pixelPuzzles: PixelPuzzle[] = [
 
 
 /* Zakładka 1: dotychczasowa ilustracja + możliwość przejścia przez kolejne kroki misji. */
-const lessonStages: ScanStage[] = ["scanning", "activation_grid", "yolo_result", "gradcam_result", "gemini_result"];
+const lessonStages: ScanStage[] = ["scanning", "yolo_result", "gradcam_result", "activation_grid", "gemini_result"];
 
 function HowAiWorks() {
   const [lessonIndex, setLessonIndex] = useState(0);
+  const nextLesson = () => {
+    const next = (lessonIndex + 1) % lessonStages.length;
+    setLessonIndex(next);
+    speech.enterStage(`corner-lesson-${next}`);
+    const fact = scienceFacts[lessonStages[next]];
+    if (fact) void speak(`${fact.title}. ${fact.body}`);
+  };
   return (
     <div className="corner-lessons">
       <ScienceIllustration stage={lessonStages[lessonIndex]} compact />
@@ -103,7 +111,7 @@ function HowAiWorks() {
         <div className="fact-dots" aria-label={`Krok ${lessonIndex + 1} z ${lessonStages.length}`}>
           {lessonStages.map((stage, index) => <span key={stage} className={index === lessonIndex ? "is-active" : ""} />)}
         </div>
-        <button className="fact-next-button" type="button" onClick={() => setLessonIndex((lessonIndex + 1) % lessonStages.length)}>
+        <button className="fact-next-button" type="button" onClick={nextLesson}>
           {lessonIndex === lessonStages.length - 1 ? "Od początku" : "Następny krok"} <span aria-hidden="true">→</span>
         </button>
       </div>
@@ -122,6 +130,8 @@ function FactCarousel({ onDone }: { onDone: () => void }) {
     seen.current.add(nextIndex);
     if (seen.current.size === explorerFacts.length) onDone();
     setFactIndex(nextIndex);
+    speech.enterStage(`corner-fact-${nextIndex}`);
+    void speak(explorerFacts[nextIndex].text);
   };
 
   return (
@@ -190,6 +200,7 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
   const choose = (id: string) => {
     if (answer) return;
     setAnswer(id);
+    void speak(id === item.correctId ? "Dokładnie! Świetnie to rozgryzłeś." : "Niezła próba! Sprawdźmy odpowiedź razem.");
     if (id === item.correctId) {
       setScore((value) => value + 1);
       confetti({ particleCount: 45, spread: 65, origin: { y: 0.72 }, colors: ["#8bf4ff", "#ffe78a", "#ff8ad8"] });
@@ -199,6 +210,7 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
 
   const next = () => {
     setQuestionIndex((questionIndex + 1) % warmupQuestions.length);
+    speech.enterStage(`corner-quiz-${(questionIndex + 1) % warmupQuestions.length}`);
     if (isLast) setScore(0);
     setAnswer(null);
   };
@@ -271,9 +283,11 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
       return;
     }
     setWrongTries([...wrongTries, id]);
+    void speak("Prawie! Odsłoń kolejne piksele i spróbuj jeszcze raz.");
   };
 
   const nextPuzzle = () => {
+    speech.enterStage("corner-secret");
     setPuzzleIndex((current) => (current + 1) % pixelPuzzles.length);
     setOpenTiles([]);
     setWrongTries([]);
@@ -389,6 +403,10 @@ export function ExplorerCorner() {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const earnBadge = (tab: CornerTab) => setBadges((current) => (current.includes(tab) ? current : [...current, tab]));
+  const selectTab = (tab: CornerTab) => {
+    speech.enterStage(`corner-${tab}`);
+    setActiveTab(tab);
+  };
 
   // Strzałki przełączają zakładki (wzorzec WAI-ARIA „tabs”).
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -396,7 +414,7 @@ export function ExplorerCorner() {
     if (!delta) return;
     event.preventDefault();
     const nextIndex = (index + delta + cornerTabs.length) % cornerTabs.length;
-    setActiveTab(cornerTabs[nextIndex].id);
+    selectTab(cornerTabs[nextIndex].id);
     tabRefs.current[nextIndex]?.focus();
   };
 
@@ -424,7 +442,7 @@ export function ExplorerCorner() {
               aria-controls={`corner-panel-${tab.id}`}
               tabIndex={activeTab === tab.id ? 0 : -1}
               className={`corner-tab ${activeTab === tab.id ? "is-active" : ""} ${badges.includes(tab.id) ? "is-done" : ""}`}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
               onKeyDown={(event) => onTabKeyDown(event, index)}
             >
               <span className="corner-tab-emoji" aria-hidden="true">{tab.emoji}</span>

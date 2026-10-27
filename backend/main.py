@@ -105,7 +105,8 @@ async def detect(
 
     explanation_image = generate_explanation_image(
         image_bytes,
-        detections
+        detections,
+        model_name
     )
 
     return {

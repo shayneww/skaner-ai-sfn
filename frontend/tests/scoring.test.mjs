@@ -56,6 +56,7 @@ for (const [predictionCorrect, heatmapCorrect, expectedBonus] of [
         setPredictionResult: noop, setPredictionFeedback: noop,
       });
       const scoreHeatmap = callback("handleHeatmapQuizAnswer", {
+        flowGenerationRef: { current: 1 }, speak: () => Promise.resolve(),
         heatmapQuizScoredRef: { current: false }, setHeatmapQuizSubmitted: noop,
         setSelectedHeatmapAnswer: noop, setHeatmapQuizResult: noop, addEducationBonus,
         setHeatmapQuizFeedback: noop, clearHeatmapQuizTimeout: noop,
@@ -83,6 +84,7 @@ for (const [predictionCorrect, heatmapCorrect, expectedBonus] of [
 
       const requests = [];
       const submit = callback("submitLeaderboardEntry", {
+        flowGenerationRef: { current: 1 },
         leaderboardSubmittedRef: { current: false }, leaderboardRequestInFlightRef: { current: false },
         bonusXpRef, getTotalXp, fetch: async (url, options) => {
           requests.push({ url, body: JSON.parse(options.body) });

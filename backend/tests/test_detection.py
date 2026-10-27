@@ -1,0 +1,95 @@
+"""Run in the built backend image: python -m unittest discover -s /tests -v."""
+import base64
+import unittest
+from unittest.mock import patch
+
+import cv2
+import numpy as np
+import torch
+from fastapi.testclient import TestClient
+from ultralytics.utils import ASSETS
+
+import main
+import yolox_ai
+from gradcam_ai import generate_explanation_image
+from yolo_ai import detect_objects_from_bytes
+
+
+class DetectionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        torch.set_num_threads(2)
+        cls.image = cv2.resize(cv2.imread(str(ASSETS / "bus.jpg")), (320, 320))
+        cls.image_bytes = cv2.imencode(".jpg", cls.image)[1].tobytes()
+        cls.card = {"name": "Test", "rarity": "Zwykły", "power": "Test", "xp": 120}
+
+    def test_all_models_detect_coco_boxes_and_generate_real_eigencam(self):
+        for identifier in ("yolov8", "yolo11", "yolox_tiny"):
+            with self.subTest(model=identifier):
+                detections = detect_objects_from_bytes(self.image_bytes, identifier)
+                self.assertTrue(detections)
+                self.assertTrue(any(det["label"] == "bus" for det in detections), detections)
+                for detection in detections:
+                    self.assertEqual(detection["model"], identifier)
+                    self.assertGreaterEqual(detection["confidence"], 0.45)
+                    self.assertLess(detection["x1"], detection["x2"])
+                    self.assertLess(detection["y1"], detection["y2"])
+                explanation = generate_explanation_image(self.image_bytes, detections, identifier)
+                self.assertIsNotNone(explanation)
+                image = cv2.imdecode(np.frombuffer(base64.b64decode(explanation.split(",")[1]), np.uint8), 1)
+                self.assertEqual(image.shape, self.image.shape)
+                self.assertGreater(float(image.std()), 10)
+
+    def test_yolox_map_rectangular_image_is_finite_and_nonconstant(self):
+        rectangular = cv2.resize(self.image, (640, 480))
+        grayscale = yolox_ai.activation_map(rectangular)
+        self.assertEqual(grayscale.shape, (480, 640))
+        self.assertTrue(np.isfinite(grayscale).all())
+        self.assertGreater(float(grayscale.std()), 0.001)
+
+    def test_unknown_artifact_contract_is_preserved(self):
+        blank = cv2.imencode(".jpg", np.zeros((320, 320, 3), np.uint8))[1].tobytes()
+        for identifier in ("yolov8", "yolo11", "yolox_tiny"):
+            with self.subTest(model=identifier):
+                detections = detect_objects_from_bytes(blank, identifier)
+                self.assertEqual(detections, [{"model": identifier, "label": "Nieznany artefakt",
+                    "confidence": 0, "x1": 0, "y1": 0, "x2": 0, "y2": 0}])
+
+    def test_detect_api_preserves_contract_for_all_models(self):
+        client = TestClient(main.app)
+        for identifier in ("yolov8", "yolo11", "yolox_tiny"):
+            with self.subTest(model=identifier), patch.object(main, "generate_artifact_card", return_value=self.card):
+                response = client.post(f"/api/detect?model_name={identifier}",
+                    files={"file": ("capture.jpg", self.image_bytes, "image/jpeg")}, data={"user_guess": "autobus"})
+                self.assertEqual(response.status_code, 200)
+                body = response.json()
+                self.assertEqual(set(body), {"model", "detections", "artifact", "explanation_image"})
+                self.assertEqual(body["model"], identifier)
+                self.assertEqual(body["artifact"], self.card)
+                self.assertTrue(body["explanation_image"].startswith("data:image/jpeg;base64,"))
+
+    def test_gemini_failure_keeps_ollama_fallback_and_image_guess_forwarding(self):
+        with patch.object(main, "generate_artifact_card", side_effect=RuntimeError("Gemini offline")), \
+             patch.object(main, "generate_artifact_card_ollama", return_value=self.card) as ollama:
+            response = TestClient(main.app).post("/api/detect?model_name=yolox_tiny",
+                files={"file": ("capture.jpg", self.image_bytes)}, data={"user_guess": "autobus"})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["artifact"], self.card)
+            self.assertEqual(ollama.call_args.args[1:], (self.image_bytes, "autobus"))
+
+    def test_both_llms_offline_keeps_local_card_fallback(self):
+        with patch.object(main, "generate_artifact_card", side_effect=RuntimeError("offline")), \
+             patch.object(main, "generate_artifact_card_ollama", side_effect=RuntimeError("offline")):
+            response = TestClient(main.app).post("/api/detect?model_name=yolox_tiny",
+                files={"file": ("capture.jpg", self.image_bytes)})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["artifact"]["xp"], 10)
+
+    def test_yolox_weights_are_local_cached_and_do_not_download(self):
+        self.assertTrue(yolox_ai.WEIGHTS.is_file())
+        self.assertIs(yolox_ai.get_model(), yolox_ai.get_model())
+        self.assertEqual(yolox_ai.get_model().nb_classes, 80)
+
+
+if __name__ == "__main__":
+    unittest.main()

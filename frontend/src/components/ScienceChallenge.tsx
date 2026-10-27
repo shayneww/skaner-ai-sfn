@@ -39,7 +39,7 @@ const challenges = {
   },
 } as const;
 
-const challengeStages: ChallengeStage[] = ["scanning", "activation_grid", "yolo_result", "gradcam_result", "gemini_result"];
+const challengeStages: ChallengeStage[] = ["scanning", "yolo_result", "gradcam_result", "activation_grid", "gemini_result"];
 
 const pixelPatterns = [
   [0, 0, 0, 1, 1, 1, 0, 0, 0],
@@ -63,6 +63,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
   const [pixelMode, setPixelMode] = useState<"choose" | "build">("choose");
   const [drawnPixels, setDrawnPixels] = useState<boolean[]>(Array(9).fill(false));
   const completedRef = useRef(false);
+  const attemptRef = useRef(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const challenge = challenges[stage];
   const instruction = stage === "scanning" && pixelMode === "build"
@@ -77,14 +78,13 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
-    speak(instruction);
   }, [instruction]);
 
   useEffect(() => {
     if (solved) {
-      speak(`${correct ? "Brawo! Zadanie wykonane." : "Spróbuj jeszcze raz. To część odkrywania."} ${correct ? challenge.explanation : challenge.hint}`);
+      void speak(`${correct ? "Dokładnie! Świetnie to rozgryzłeś." : "Prawie! Spróbuj jeszcze raz."} ${correct ? challenge.explanation : challenge.hint}`, `lesson-answer-${stage}-${attemptRef.current}-${answer}-${activatedLayers}`, { replace: true });
     }
-  }, [solved, correct, challenge.explanation, challenge.hint]);
+  }, [solved, correct, challenge.explanation, challenge.hint, stage, answer, activatedLayers]);
 
   const showHint = () => {
     setHint(challenge.hint);
@@ -92,6 +92,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
   };
 
   const retry = () => {
+    attemptRef.current += 1;
     setAnswer(null);
     setHint(challenge.hint);
     headingRef.current?.focus({ preventScroll: true });
@@ -170,6 +171,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
               <button key={label} type="button" className={`challenge-station ${index < activatedLayers ? "is-powered" : ""} ${index === activatedLayers ? "is-next" : ""}`} disabled={index < activatedLayers || solved} aria-label={`${index + 1}. ${label}`} onClick={() => {
                 if (index === activatedLayers) {
                   setActivatedLayers(index + 1);
+                  if (index < 2) void speak(`Świetnie! Teraz uruchom stację: ${["Piksele", "Cechy", "Rozpoznanie"][index + 1]}.`, `station-${index}`);
                   setHint(index < 2 ? `Sygnał dotarł! Teraz uruchom stację: ${["Piksele", "Cechy", "Rozpoznanie"][index + 1]}.` : "");
                 } else {
                   setHint(`Najpierw uruchom stację: ${["Piksele", "Cechy", "Rozpoznanie"][activatedLayers]}.`);

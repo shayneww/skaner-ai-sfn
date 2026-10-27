@@ -10,6 +10,8 @@ RUN apt-get update \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir -r requirements.txt
+COPY download_yolox.py ./
+RUN python download_yolox.py
 COPY *.py ./
 COPY yolov8n.pt yolo11n.pt yolov8m.pt ./
 RUN useradd --create-home --uid 10001 app \

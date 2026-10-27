@@ -15,7 +15,8 @@ import {
   stageSubtitle
 } from "../constants/scanner";
 
-import { speak } from "../utils/tts";
+import { speak, speech } from "../utils/tts";
+import { yoloModels } from "../constants/models";
 import Mascot, { type MascotMood } from "../components/Mascot";
 import { ScienceIllustration } from "../components/ScienceIllustration";
 import { ExplorerCorner } from "../components/ExplorerCorner";
@@ -398,8 +399,18 @@ export default function Scanner() {
     }
   }, []);
 
+  const flowGenerationRef = useRef(0);
+  const scanAbortRef = useRef<AbortController | null>(null);
+
   const resetEducationState = useCallback(() => {
+    flowGenerationRef.current += 1;
+    scanAbortRef.current?.abort();
+    scanAbortRef.current = null;
+    speech.reset();
     clearHeatmapQuizTimeout();
+    predictionResolverRef.current?.("");
+    heatmapQuizResolverRef.current?.();
+    challengeResolverRef.current?.(false);
     setPredictionInput("");
     setPredictionAnswer("");
     setPredictionResult(null);
@@ -464,8 +475,9 @@ export default function Scanner() {
     setPredictionSubmitted(true);
     setPredictionInput(answer);
     setPredictionAnswer(answer);
-    predictionResolverRef.current?.(answer);
+    const resolve = predictionResolverRef.current;
     predictionResolverRef.current = null;
+    resolve?.(answer);
   }, [predictionInput]);
 
   const scorePredictionAnswer = useCallback((answer: string, scanResult: ScanResult) => {
@@ -517,7 +529,12 @@ export default function Scanner() {
     }
 
     clearHeatmapQuizTimeout();
+    const generation = flowGenerationRef.current;
+    void speak(isCorrect
+      ? "Dokładnie! Świetnie to rozgryzłeś. Zdobywasz dodatkowe punkty."
+      : "Niezła próba! Zobaczmy teraz, co pokazuje mapa.", "heatmap-answer", { replace: true });
     heatmapQuizTimeoutRef.current = setTimeout(() => {
+      if (generation !== flowGenerationRef.current) return;
       heatmapQuizResolverRef.current?.();
       heatmapQuizResolverRef.current = null;
       heatmapQuizTimeoutRef.current = null;
@@ -531,6 +548,7 @@ export default function Scanner() {
   ) => {
     if (leaderboardSubmittedRef.current || leaderboardRequestInFlightRef.current) return;
     leaderboardRequestInFlightRef.current = true;
+    const generation = flowGenerationRef.current;
 
     try {
       const totalXp = getTotalXp(artifact, bonusXpRef.current);
@@ -549,14 +567,15 @@ export default function Scanner() {
       });
 
       if (leaderboardResponse.ok) {
-        leaderboardSubmittedRef.current = true;
         const leaderboardData = (await leaderboardResponse.json()) as LeaderboardAddResponse;
+        if (generation !== flowGenerationRef.current) return;
+        leaderboardSubmittedRef.current = true;
         setLeaderboardPosition(getLeaderboardPosition(leaderboardData));
       }
     } catch (dbError) {
       console.error("Błąd zapisu rankingu:", dbError);
     } finally {
-      leaderboardRequestInFlightRef.current = false;
+      if (generation === flowGenerationRef.current) leaderboardRequestInFlightRef.current = false;
     }
   }, []);
 
@@ -564,6 +583,7 @@ export default function Scanner() {
     const fetchServerStatus = async () => {
       try {
         const response = await fetch("/api/status");
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const jsonRes = await response.json();
         setServerStatus(jsonRes.status);
         setServerOk(true);
@@ -625,9 +645,12 @@ export default function Scanner() {
 
         streamRef.current = stream;
         await attachStream(stream);
-        setProcessStage("waiting");
-        setStageDetail(stageMessages.waiting);
+        if (!cancelled && !isScanningRef.current && !capturedImageRef.current) {
+          setProcessStage("waiting");
+          setStageDetail(stageMessages.waiting);
+        }
       } catch (error) {
+        if (cancelled) return;
         console.error("Nie udało się uruchomić kamery:", error);
         setProcessStage("error");
         setStageDetail("Nie udało się uruchomić kamery. Sprawdź uprawnienia przeglądarki.");
@@ -641,19 +664,58 @@ export default function Scanner() {
     };
   }, [hasStarted]);
 
-  useEffect(() => { selectedModelRef.current = selectedModel; }, [selectedModel]);
+  const handleModelChange = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
+    const model = yoloModels.find((option) => option.id === event.target.value);
+    if (!model) return;
+    selectedModelRef.current = model.id;
+    setSelectedModel(model.id);
+  }, []);
   useEffect(() => { hasStartedRef.current = hasStarted; }, [hasStarted]);
   useEffect(() => { capturedImageRef.current = capturedImage; }, [capturedImage]);
   useEffect(() => { resultRef.current = result; }, [result]);
   
   useEffect(() => {
-    if (ttsLines[processStage]) {
-      speak(ttsLines[processStage]!);
+    speech.enterStage(processStage);
+    let line = ttsLines[processStage];
+    if (processStage === "object_detected" && capturedImage) {
+      line = "Świetnie, zdjęcie gotowe! Za chwilę zapytam cię, co może zobaczyć sztuczna inteligencja.";
     }
-  }, [processStage]);
+    if (processStage === "yolo_result" && result) {
+      const label = result.detections?.[0]?.label;
+      const feedback = predictionResult === "correct"
+        ? "Świetny typ, zdobywasz dodatkowe punkty! "
+        : "Niezła próba! ";
+      line = label && label !== "Nieznany artefakt"
+        ? `${feedback}AI rozpoznała: ${translateDetectionLabel(label)}.`
+        : "To nieznany artefakt. Model nie rozpoznał go wystarczająco pewnie.";
+    }
+    if (processStage === "gradcam_result" && !result?.explanation_image) {
+      line = "Tym razem mapa aktywacji nie jest dostępna. Za chwilę przejdziemy dalej.";
+    }
+    if (line) void speak(line, "main");
+  }, [processStage, result, predictionResult, capturedImage]);
+
+  useEffect(() => () => {
+    flowGenerationRef.current += 1;
+    scanAbortRef.current?.abort();
+    if (heatmapQuizTimeoutRef.current) clearTimeout(heatmapQuizTimeoutRef.current);
+    predictionResolverRef.current?.("");
+    heatmapQuizResolverRef.current?.();
+    challengeResolverRef.current?.(false);
+    speech.reset();
+  }, []);
+
+  useEffect(() => {
+    if (leaderboardPosition !== null) {
+      void speak("Brawo! Misja zakończona. Twój wynik został zapisany w rankingu odkrywców.", "mission-complete");
+    }
+  }, [leaderboardPosition]);
 
   const startMission = () => {
     resetEducationState();
+    speech.enterStage("waiting");
+    void speak(ttsLines.waiting!, "main");
+    setProcessStage("waiting");
     setHasStarted(true);
     setStageDetail(stageMessages.waiting);
   };
@@ -709,11 +771,11 @@ export default function Scanner() {
   }, [reattachCamera, resetEducationState]);
 
   const capturePhoto = useCallback((isAuto: boolean | any = false): string | null => {
-    resetEducationState();
+    if (isScanningRef.current) return null;
     const auto = isAuto === true;
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas) return null;
+    if (!video || !canvas || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -722,6 +784,7 @@ export default function Scanner() {
 
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const imageData = canvas.toDataURL("image/jpeg");
+    capturedImageRef.current = imageData;
     setCapturedImage(imageData);
     isPausedRef.current = true;
     setResult(null);
@@ -732,7 +795,7 @@ export default function Scanner() {
       setStageDetail("Obiekt został zeskanowany!");
     }
     return imageData;
-  }, [resetEducationState]);
+  }, []);
 
   const handleScan = useCallback(async (imageDataRaw?: string) => {
     const targetImage = imageDataRaw || capturedImage;
@@ -743,28 +806,45 @@ export default function Scanner() {
 
     if (isScanningRef.current) return;
     isScanningRef.current = true;
-    resetEducationState();
+    const generation = flowGenerationRef.current;
+    const modelName = selectedModelRef.current;
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
+    let pendingMessageTimeout: ReturnType<typeof setTimeout> | undefined;
+    const assertCurrent = () => {
+      if (generation !== flowGenerationRef.current) throw new DOMException("Scan reset", "AbortError");
+    };
 
     const transition = async (stage: ScanStage, detail: string, durationMs: number, withComparison = false) => {
+      assertCurrent();
       setIsStageActive(false);
       setProcessStage(stage);
       setStageDetail(detail);
       bumpStageTransition(stage);
-      await wait(3200);
+      await wait(3200, controller.signal);
+      assertCurrent();
       setIsStageActive(true);
       if (stage === "activation_grid" || stage === "gemini_result" || stage === "yolo_result") {
         await waitForScienceChallenge(stage);
       } else if (stage === "gradcam_result" && withComparison) {
         await waitForScienceChallenge(stage);
       } else {
-        await wait(durationMs);
+        await wait(durationMs, controller.signal);
       }
     };
 
     try {
+      assertCurrent();
       const submittedPrediction = await waitForPredictionAnswer();
+      assertCurrent();
 
-      const blob = await fetch(targetImage).then((res) => res.blob());
+      setIsStageActive(false);
+      setProcessStage("scanning");
+      bumpStageTransition("scanning");
+      setStageDetail("Analiza trwa. Wybrany model sprawdza zdjęcie, a model językowy przygotowuje kartę.");
+
+      const blob = await fetch(targetImage, { signal: controller.signal }).then((res) => res.blob());
+      assertCurrent();
       const formData = new FormData();
       formData.append("file", blob, "capture.jpg");
       if (submittedPrediction) {
@@ -772,32 +852,41 @@ export default function Scanner() {
       }
 
       const apiPromise = fetch(
-        `/api/detect?model_name=${selectedModelRef.current}`,
-        { method: "POST", body: formData }
+        `/api/detect?model_name=${modelName}`,
+        { method: "POST", body: formData, signal: controller.signal }
       )
-        .then((res) => res.json() as Promise<ScanResult>)
+        .then(async (res) => {
+          if (!res.ok) throw new Error(`Analiza zdjęcia zakończyła się błędem HTTP ${res.status}.`);
+          const data = await res.json() as ScanResult;
+          if (!data || !Array.isArray(data.detections)) throw new Error("Odpowiedź skanera nie zawiera listy detekcji.");
+          return data;
+        })
+        .finally(() => clearTimeout(pendingMessageTimeout))
         .then(
           (data) => ({ data, error: null }),
           (error: unknown) => ({ data: null, error })
         );
 
-      setIsStageActive(false);
-      setProcessStage("scanning");
-      bumpStageTransition("scanning");
-      setStageDetail("Jak Sztuczna Inteligencja widzi obraz?");
+      pendingMessageTimeout = setTimeout(() => {
+        if (generation === flowGenerationRef.current && !controller.signal.aborted) {
+          setStageDetail("Analiza nadal trwa. Możesz rozwiązać zadanie i spokojnie poczekać na wynik.");
+        }
+      }, 12000);
 
-      await wait(3200);
+      await wait(3200, controller.signal);
+      assertCurrent();
       setIsStageActive(true);
 
       const [apiResult] = await Promise.all([apiPromise, waitForScienceChallenge("scanning")]);
       if (apiResult.error) throw apiResult.error;
       const data = apiResult.data;
       if (!data) throw new Error("Brak wyniku skanowania.");
+      assertCurrent();
       setResult(data);
       scorePredictionAnswer(submittedPrediction, data);
 
-      await transition("activation_grid", "Jak Sztuczna Inteligencja myśli? 💡", scanStageDurationsMs.activationGrid);
       await transition("yolo_result", "Jak Sztuczna Inteligencja rozpoznaje twoje znalezisko?", scanStageDurationsMs.yoloResult);
+      assertCurrent();
       await waitForHeatmapQuizAnswer();
 
       const gradcamDuration = data.explanation_image ? scanStageDurationsMs.gradcamResult : scanStageDurationsMs.gradcamSkip;
@@ -808,7 +897,9 @@ export default function Scanner() {
         Boolean(data.explanation_image)
       );
 
+      await transition("activation_grid", "Jak Sztuczna Inteligencja myśli? 💡", scanStageDurationsMs.activationGrid);
       await transition("gemini_result", "Jak modele językowe generują tekst?", scanStageDurationsMs.geminiResult);
+      assertCurrent();
 
       if (data.artifact?.error) {
         setProcessStage("error");
@@ -817,6 +908,7 @@ export default function Scanner() {
       }
 
       if (data.artifact) {
+        assertCurrent();
         setProcessStage("card_result");
         bumpStageTransition("card_result");
         setStageDetail(stageMessages.card_result);
@@ -840,21 +932,24 @@ export default function Scanner() {
         } else {
           confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 }, colors: ['#ffd700', '#ff8c00', '#ff0080', '#00ff00', '#00ffff'] });
         }
-        await wait(scanStageDurationsMs.cardReveal);
+        await wait(scanStageDurationsMs.cardReveal, controller.signal);
 
+        assertCurrent();
         await submitLeaderboardEntry(data.artifact, targetImage, authorRef.current);
       }
     } catch (error) {
+      if (generation !== flowGenerationRef.current) return;
       console.error("Błąd podczas skanowania:", error);
       setProcessStage("error");
-      setStageDetail("Błąd skanowania. Sprawdź połączenie z backendem.");
+      setStageDetail(error instanceof Error ? `Nie udało się ukończyć analizy: ${error.message}` : "Nie udało się ukończyć analizy zdjęcia.");
     } finally {
-      isScanningRef.current = false;
+      clearTimeout(pendingMessageTimeout);
+      if (scanAbortRef.current === controller) scanAbortRef.current = null;
+      if (generation === flowGenerationRef.current) isScanningRef.current = false;
     }
   }, [
     capturedImage,
     bumpStageTransition,
-    resetEducationState,
     waitForPredictionAnswer,
     scorePredictionAnswer,
     waitForHeatmapQuizAnswer,
@@ -906,11 +1001,14 @@ export default function Scanner() {
     motionCanvas.height = 120;
     const ctx = motionCanvas.getContext("2d");
     let animationId: number;
+    let motionTimeout: ReturnType<typeof setTimeout>;
+    let disposed = false;
 
     const checkMotion = () => {
+      if (disposed) return;
       const video = videoRef.current;
       if (!hasStartedRef.current || !video || video.readyState !== 4 || isPausedRef.current || isScanningRef.current) {
-        setTimeout(() => { animationId = requestAnimationFrame(checkMotion); }, 100);
+        motionTimeout = setTimeout(() => { animationId = requestAnimationFrame(checkMotion); }, 100);
         return;
       }
 
@@ -951,10 +1049,6 @@ export default function Scanner() {
               }
               hasMovedRef.current = false;
               countdownStartRef.current = null;
-              setTimeout(() => {
-                isPausedRef.current = false;
-                previousFrameRef.current = null;
-              }, 180000);
             }
           } else if (!capturedImageRef.current && !resultRef.current) {
             setProcessStage("waiting");
@@ -963,11 +1057,11 @@ export default function Scanner() {
         }
         previousFrameRef.current = new Uint8ClampedArray(frameData);
       }
-      setTimeout(() => { animationId = requestAnimationFrame(checkMotion); }, 100);
+      motionTimeout = setTimeout(() => { animationId = requestAnimationFrame(checkMotion); }, 100);
     };
 
     checkMotion();
-    return () => cancelAnimationFrame(animationId);
+    return () => { disposed = true; clearTimeout(motionTimeout); cancelAnimationFrame(animationId); };
   }, []);
 
   return (
@@ -1084,11 +1178,10 @@ export default function Scanner() {
                     Model Skanera
                     <select
                       value={selectedModel}
-                      onChange={(e) => setSelectedModel(e.target.value)}
+                      onChange={handleModelChange}
                       disabled={processStage === "scanning"}
                     >
-                      <option value="yolov8">Księżycowy Tropiciel (Model YOLO V8)</option>
-                      <option value="yolo11">Marsjański Odkrywca (Model YOLO V11)</option>
+                      {yoloModels.map((model) => <option key={model.id} value={model.id}>{model.displayName}</option>)}
                     </select>
                   </label>
                   <div className="inline-flex flex-col gap-4">

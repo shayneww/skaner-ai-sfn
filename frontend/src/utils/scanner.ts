@@ -1,6 +1,18 @@
 import type { ScanStage, ScreenMode, LeaderboardAddResponse } from "../types/scanner";
 
-export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Wait for a visual transition; reset/unmount cancels the old mission immediately. */
+export const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+  if (signal?.aborted) { reject(signal.reason); return; }
+  const onAbort = () => {
+    clearTimeout(timer);
+    reject(signal?.reason);
+  };
+  const timer = setTimeout(() => {
+    signal?.removeEventListener("abort", onAbort);
+    resolve();
+  }, ms);
+  signal?.addEventListener("abort", onAbort, { once: true });
+});
 
 export const normalizeLeaderboardPosition = (value: unknown) => {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
@@ -153,10 +165,10 @@ export const getMissionStepIndex = (screenMode: ScreenMode, processStage?: ScanS
   if (screenMode === "scanning") return 0;
   if (screenMode === "analysis") {
     if (processStage === "prediction") return 0;
-    if (processStage === "activation_grid") return 1;
-    if (processStage === "yolo_result") return 2;
-    if (processStage === "heatmap_quiz") return 3;
-    if (processStage === "gradcam_result") return 3;
+    if (processStage === "yolo_result") return 1;
+    if (processStage === "heatmap_quiz") return 2;
+    if (processStage === "gradcam_result") return 2;
+    if (processStage === "activation_grid") return 3;
     if (processStage === "gemini_result") return 4;
     return 1;
   }

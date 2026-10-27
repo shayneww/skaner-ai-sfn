@@ -14,6 +14,14 @@ def detect_objects_from_bytes(image_bytes: bytes, model_name: str = "yolov8"):
     if image is None:
         return []
     
+    if model_name == "yolox_tiny":
+        from yolox_ai import detect
+        detections = detect(image)
+        if detections:
+            return detections
+        return [{"model": model_name, "label": "Nieznany artefakt", "confidence": 0,
+                 "x1": 0, "y1": 0, "x2": 0, "y2": 0}]
+
     model = models.get(model_name, models["yolov8"])
     results = model(image)
 
