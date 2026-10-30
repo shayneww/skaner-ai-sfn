@@ -1,4 +1,4 @@
-import os
+﻿import os
 import logging
 from fastapi import FastAPI, UploadFile, File, Form, Response, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
@@ -59,10 +59,8 @@ async def detect(
     artifact = None
     explanation_image = None
 
-    if detections:
-        first_label = detections[0]["label"]
-
-        print(f"[YOLO] Wykryty obiekt: {first_label}")
+    first_label = detections[0]["label"] if detections else "Nieznany artefakt"
+    print(f"[YOLO] Wykryty obiekt: {first_label}")
 
     # 1. Najpierw próbujemy wygenerować kartę przez Gemini
     try:

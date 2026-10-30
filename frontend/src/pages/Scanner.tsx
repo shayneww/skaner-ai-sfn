@@ -160,6 +160,26 @@ function StageFlashBanner({ stage, flashKey, isTransitioning }: { stage: ScanSta
   );
 }
 
+const NN_L1_DELAYS = Array.from({ length: 5 }, (_, i) =>
+  Array.from({ length: 8 }, (_, j) => `${(((i * 7 + j * 13) % 20) / 10).toFixed(1)}s`)
+);
+const NN_L2_DELAYS = Array.from({ length: 8 }, (_, i) =>
+  Array.from({ length: 6 }, (_, j) => `${(1 + ((i * 11 + j * 7) % 20) / 10).toFixed(1)}s`)
+);
+const NN_L3_DELAYS = Array.from({ length: 6 }, (_, i) =>
+  Array.from({ length: 3 }, (_, j) => `${(2 + ((i * 13 + j * 5) % 20) / 10).toFixed(1)}s`)
+);
+const NN_NODE_DELAYS = {
+  n1: Array.from({ length: 5 }, (_, i) => `${(((i * 9) % 10) / 10).toFixed(1)}s`),
+  n2: Array.from({ length: 8 }, (_, i) => `${(0.5 + ((i * 7) % 10) / 10).toFixed(1)}s`),
+  n3: Array.from({ length: 6 }, (_, i) => `${(1 + ((i * 5) % 10) / 10).toFixed(1)}s`),
+  n4: Array.from({ length: 3 }, (_, i) => `${(1.5 + ((i * 3) % 10) / 10).toFixed(1)}s`),
+};
+
+const FEATURE_MAP_MATRIX_VALUES = Array.from({ length: 48 }, (_, i) =>
+  Number((((i * 17 + 23) % 100) / 100).toFixed(2))
+);
+
 function ActivationGridOverlay() {
   return (
     <div className="activation-overlay scientific-mode">
@@ -170,28 +190,28 @@ function ActivationGridOverlay() {
       
       <svg className="neural-svg" viewBox="0 0 500 240" preserveAspectRatio="xMidYMid meet">
         <g className="nn-lines">
-          {[...Array(5)].map((_, i) => 
-            [...Array(8)].map((_, j) => (
-              <line key={`l1-${i}-${j}`} x1="80" y1={40 + i * 40} x2="180" y2={30 + j * 26} className="nn-line" style={{ animationDelay: `${Math.random() * 2}s` }} />
+          {NN_L1_DELAYS.map((row, i) => 
+            row.map((delay, j) => (
+              <line key={`l1-${i}-${j}`} x1="80" y1={40 + i * 40} x2="180" y2={30 + j * 26} className="nn-line" style={{ animationDelay: delay }} />
             ))
           )}
-          {[...Array(8)].map((_, i) => 
-            [...Array(6)].map((_, j) => (
-              <line key={`l2-${i}-${j}`} x1="180" y1={30 + i * 26} x2="320" y2={45 + j * 30} className="nn-line" style={{ animationDelay: `${1 + Math.random() * 2}s` }} />
+          {NN_L2_DELAYS.map((row, i) => 
+            row.map((delay, j) => (
+              <line key={`l2-${i}-${j}`} x1="180" y1={30 + i * 26} x2="320" y2={45 + j * 30} className="nn-line" style={{ animationDelay: delay }} />
             ))
           )}
-          {[...Array(6)].map((_, i) => 
-            [...Array(3)].map((_, j) => (
-              <line key={`l3-${i}-${j}`} x1="320" y1={45 + i * 30} x2="420" y2={60 + j * 60} className="nn-line" style={{ animationDelay: `${2 + Math.random() * 2}s` }} />
+          {NN_L3_DELAYS.map((row, i) => 
+            row.map((delay, j) => (
+              <line key={`l3-${i}-${j}`} x1="320" y1={45 + i * 30} x2="420" y2={60 + j * 60} className="nn-line" style={{ animationDelay: delay }} />
             ))
           )}
         </g>
         
         <g className="nn-nodes">
-          {[...Array(5)].map((_, i) => <circle key={`n1-${i}`} cx="80" cy={40 + i * 40} r="6" className="nn-node input-node" style={{ animationDelay: `${Math.random()}s` }} />)}
-          {[...Array(8)].map((_, i) => <circle key={`n2-${i}`} cx="180" cy={30 + i * 26} r="5" className="nn-node hidden-node" style={{ animationDelay: `${Math.random() + 0.5}s` }} />)}
-          {[...Array(6)].map((_, i) => <circle key={`n3-${i}`} cx="320" cy={45 + i * 30} r="5" className="nn-node hidden-node" style={{ animationDelay: `${Math.random() + 1}s` }} />)}
-          {[...Array(3)].map((_, i) => <circle key={`n4-${i}`} cx="420" cy={60 + i * 60} r="8" className="nn-node output-node" style={{ animationDelay: `${Math.random() + 1.5}s` }} />)}
+          {NN_NODE_DELAYS.n1.map((delay, i) => <circle key={`n1-${i}`} cx="80" cy={40 + i * 40} r="6" className="nn-node input-node" style={{ animationDelay: delay }} />)}
+          {NN_NODE_DELAYS.n2.map((delay, i) => <circle key={`n2-${i}`} cx="180" cy={30 + i * 26} r="5" className="nn-node hidden-node" style={{ animationDelay: delay }} />)}
+          {NN_NODE_DELAYS.n3.map((delay, i) => <circle key={`n3-${i}`} cx="320" cy={45 + i * 30} r="5" className="nn-node hidden-node" style={{ animationDelay: delay }} />)}
+          {NN_NODE_DELAYS.n4.map((delay, i) => <circle key={`n4-${i}`} cx="420" cy={60 + i * 60} r="8" className="nn-node output-node" style={{ animationDelay: delay }} />)}
         </g>
       </svg>
       
@@ -612,7 +632,9 @@ export default function Scanner() {
   useEffect(() => {
     if (processStage === "card_result") {
       const totalSeconds = Math.floor(scanStageDurationsMs.cardReveal / 1000);
-      setCardCountdown(totalSeconds);
+      const startTimer = setTimeout(() => {
+        setCardCountdown(totalSeconds);
+      }, 0);
       const interval = setInterval(() => {
         setCardCountdown(prev => {
           if (prev === null || prev <= 1) {
@@ -622,9 +644,15 @@ export default function Scanner() {
           return prev - 1;
         });
       }, 1000);
-      return () => clearInterval(interval);
+      return () => {
+        clearTimeout(startTimer);
+        clearInterval(interval);
+      };
     } else {
-      setCardCountdown(null);
+      const resetTimer = setTimeout(() => {
+        setCardCountdown(null);
+      }, 0);
+      return () => clearTimeout(resetTimer);
     }
   }, [processStage]);
 
@@ -640,6 +668,7 @@ export default function Scanner() {
       try {
         await video.play();
       } catch {
+        /* ignore camera playback failure */
       }
     };
 
@@ -806,7 +835,7 @@ export default function Scanner() {
     });
   }, [reattachCamera, resetEducationState]);
 
-  const capturePhoto = useCallback((isAuto: boolean | any = false): string | null => {
+  const capturePhoto = useCallback((isAuto: boolean = false): string | null => {
     if (isScanningRef.current) return null;
     const auto = isAuto === true;
     const video = videoRef.current;
@@ -1197,14 +1226,11 @@ export default function Scanner() {
                       <div className="feature-map-wrapper">
                         <canvas ref={featureMapCanvasRef} className="feature-map-canvas" />
                         <div className="feature-map-matrix">
-                          {Array.from({ length: 48 }).map((_, i) => {
-                            const val = Math.random();
-                            return (
-                              <span key={i} style={{ animationDelay: `${val * 2}s`, opacity: 0.2 + val * 0.8 }}>
-                                {val.toFixed(2)}
-                              </span>
-                            );
-                          })}
+                          {FEATURE_MAP_MATRIX_VALUES.map((val, i) => (
+                            <span key={i} style={{ animationDelay: `${val * 2}s`, opacity: 0.2 + val * 0.8 }}>
+                              {val.toFixed(2)}
+                            </span>
+                          ))}
                         </div>
                       </div>
                     </div>
@@ -1227,7 +1253,7 @@ export default function Scanner() {
                   <div className="inline-flex flex-col gap-4">
                     <label>Akcja ręczna</label>
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={capturePhoto} disabled={processStage === "scanning"} className="secondary-button">
+                      <button type="button" onClick={() => capturePhoto(false)} disabled={processStage === "scanning"} className="secondary-button">
                         Zrób zdjęcie
                       </button>
                       <button type="button" onClick={() => void handleScan()} disabled={processStage === "scanning"} className="primary-button">
