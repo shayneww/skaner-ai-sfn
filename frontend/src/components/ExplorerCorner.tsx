@@ -15,38 +15,38 @@ import { ScienceIllustration } from "./ScienceIllustration";
 const explorerFacts = [
   {
     emoji: "🧠",
-    title: "Sztuczna inteligencja uczy się na przykładach",
-    text: "Pokazujemy komputerowi mnóstwo zdjęć, żeby nauczył się rozpoznawać wzory — trochę jak nauka nowych słówek!",
+    title: "AI uczy się jak człowiek!",
+    text: "Pokazujemy komputerowi tysiące zdjęć, żeby sam odkrył wzorce — trochę jak nauka nowych słówek ze słownika!",
   },
   {
     emoji: "🧩",
-    title: "AI uczy się krok po kroku",
-    text: "Najpierw model dostrzega proste linie i kształty, a później łączy je w bardziej złożone wzory.",
+    title: "Od kresek do całych kształtów",
+    text: "Sztuczny mózg najpierw zauważa proste linie i kolory, a dopiero potem łączy je w całe przedmioty, jak klocki Lego.",
   },
   {
     emoji: "📸",
-    title: "Zdjęcie to miliony liczb",
-    text: "Dla komputera obraz składa się z pikseli. Każdy piksel ma swoje liczby opisujące kolor i jasność.",
+    title: "Zdjęcie to dla komputera liczby",
+    text: "Komputer nie widzi kolorów tak jak my. Każdy mały punkcik (piksel) na ekranie to dla niego po prostu liczba!",
   },
   {
     emoji: "🕵️",
-    title: "AI też może się pomylić",
-    text: "Model zgaduje na podstawie tego, czego się nauczył. Dlatego warto sprawdzać jego odpowiedzi i zadawać pytania!",
+    title: "AI też może się pomylić!",
+    text: "Sztuczna inteligencja nie wie wszystkiego na pewno — ona po prostu zgaduje na podstawie tego, czego się nauczyła.",
   },
   {
-    emoji: "🎨",
-    title: "Kolory to tylko liczby",
-    text: "Komputer nie widzi barw tak jak Ty. Zna liczby: ile czerwieni, zieleni i niebieskiego kryje się w każdym pikselu.",
+    emoji: "🔥",
+    title: "Gdzie patrzy sztuczny mózg?",
+    text: "Dzięki kolorowej mapie ciepła naukowcy mogą podejrzeć, na które miejsca na zdjęciu komputer spojrzał najmocniej!",
   },
   {
-    emoji: "🧩",
-    title: "Błąd pomaga się uczyć",
-    text: "Naukowcy poprawiają AI dzięki pomyłkom. Każda zła odpowiedź modelu to wskazówka, co trzeba wytrenować lepiej!",
+    emoji: "💡",
+    title: "Błędy pomagają się uczyć",
+    text: "Kiedy komputer się pomyli, programiści dają mu wskazówkę. Każda pomyłka sprawia, że następnym razem zadziała lepiej!",
   },
   {
-    emoji: "🛰️",
+    emoji: "🚀",
     title: "AI pomaga naukowcom",
-    text: "Sieci neuronowe przewidują pogodę, szukają nowych planet i pomagają lekarzom dostrzec choroby na zdjęciach rentgenowskich.",
+    text: "Sztuczna inteligencja pomaga badać daleki kosmos, przewidywać pogodę i pomaga lekarzom w szpitalach.",
   },
 ];
 
@@ -219,37 +219,37 @@ type WarmupQuestion = {
 
 const warmupQuestions: WarmupQuestion[] = [
   {
-    question: "Co pokazuje mapa ciepła?",
+    question: "Co pokazuje kolorowa mapa ciepła na zdjęciu?",
     options: [
-      { id: "heatmap", label: "🔥 Ważne miejsca na zdjęciu" },
-      { id: "temperature", label: "🌡️ Temperaturę przedmiotu" },
+      { id: "heatmap", label: "🔥 Miejsca, na które patrzyła AI" },
+      { id: "temperature", label: "🌡️ Jak gorący jest przedmiot" },
     ],
     correctId: "heatmap",
-    correct: "Brawo, detektywie! To właśnie miejsca, które pomogły AI. 🎉",
+    correct: "Brawo, mały detektywie! Kolory pokazują najważniejsze wskazówki dla sztucznej inteligencji. 🎉",
     wrong:
-      "Prawie! To mapa uwagi AI, a nie termometr. Sprawdzisz to podczas misji! 🧭",
+      "Prawie! Skaner to nie termometr — kolory pokazują uwagę sztucznej inteligencji! 🧭",
   },
   {
-    question: "Z czego dla komputera składa się zdjęcie?",
+    question: "Z czego dla komputera składa się każde zdjęcie?",
     options: [
-      { id: "pixels", label: "🔢 Z pikseli, czyli liczb" },
-      { id: "paint", label: "🎨 Z prawdziwej farby" },
+      { id: "pixels", label: "🔢 Z pikseli, czyli małych liczb" },
+      { id: "paint", label: "🎨 Z prawdziwej farby plakatowej" },
     ],
     correctId: "pixels",
-    correct: "Dokładnie! Każdy piksel to liczby opisujące kolor i jasność. 🧮",
+    correct: "Dokładnie tak! Obraz to dla komputera wielka siatka liczb opisujących kolory. 🧮",
     wrong:
-      "Nie tym razem! Komputer widzi tylko liczby — po jednej paczce na każdy piksel. 🔢",
+      "Nie tym razem! Komputer nie używa farby — widzi zdjęcie jako tysiące kolorowych liczb. 🔢",
   },
   {
-    question: "Czy AI zawsze ma rację?",
+    question: "Czy sztuczna inteligencja zawsze ma 100% racji?",
     options: [
-      { id: "no", label: "🕵️ Nie, czasem się myli" },
-      { id: "yes", label: "💯 Tak, zawsze" },
+      { id: "no", label: "🕵️ Nie, czasem potrafi się pomylić" },
+      { id: "yes", label: "💯 Tak, wie wszystko na świecie" },
     ],
     correctId: "no",
-    correct: "Tak jest! Dlatego człowiek sprawdza odpowiedzi AI. 🔎",
+    correct: "Świetna odpowiedź! Nawet najmądrzejsza AI może się pomylić, dlatego zawsze warto ją sprawdzać. 🔎",
     wrong:
-      "AI też się myli! Zgaduje na podstawie przykładów, więc warto ją sprawdzać. 🙂",
+      "AI też popełnia błędy! Zgaduje na podstawie przykładów, więc człowiek powinien mieć na nią oko. 🙂",
   },
 ];
 

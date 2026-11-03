@@ -11,31 +11,31 @@ const challenges = {
     title: "Znajdź kosmiczną krawędź",
     instruction: "Filtry szukają wzorów. Który obrazek ma jasną pionową linię pośrodku?",
     explanation: "Taką prostą cechę może wykrywać filtr. Wiele cech pomaga później rozpoznawać kształty.",
-    hint: "Pionowa linia biegnie z góry na dół. Poszukaj trzech jasnych kwadratów jeden pod drugim.",
+    hint: "Pionowa linia biegnie z góry do dołu — odszukaj trzy jasne piksele ułożone w środkowej kolumnie.",
   },
   activation_grid: {
-    title: "Przekaż sygnał przez sieć",
+    title: "Propagacja sygnału w sieci neuronowej",
     instruction: "Uruchom warstwy po kolei: piksele → cechy → rozpoznanie. Dotknij trzech stacji!",
-    explanation: "Warstwy przetwarzają informacje kolejno. To uproszczona zabawa, a nie sterowanie prawdziwym modelem.",
-    hint: "Zacznij od pikseli. Potem sieć szuka cech, a na końcu proponuje rozpoznanie.",
+    explanation: "Warstwy sieci przekazują informacje dalej: sztuczne neurony sumują swoje głosy i wspólnie podejmują decyzję!",
+    hint: "Rozpocznij od warstwy wejściowej (piksele), przejdź przez warstwę ukrytą (cechy), aż do decyzji modelu.",
   },
   gemini_result: {
-    title: "Fakt czy kosmiczna fantazja?",
-    instruction: "Model językowy tworzy opowieść o artefakcie. Które zdanie jest fantazją, a nie obserwacją?",
-    explanation: "Supermoce to wymyślona historia. Tekst wygenerowany przez AI nie musi być prawdziwy — warto go sprawdzać!",
-    hint: "Zastanów się, co da się zaobserwować aparatem, a co mogłoby wydarzyć się tylko w kosmicznej bajce.",
+    title: "Fakt czy halucynacja?",
+    instruction: "Który element opisu jest zmyśloną fantazją (halucynacją AI), a nie prawdziwą obserwacją z kamery?",
+    explanation: "Gdy sztuczna inteligencja zmyśla rzeczy, których nie ma na zdjęciu, nazywamy to halucynacją! Dlatego warto sprawdzać odpowiedzi AI.",
+    hint: "Odróżnij to, co zmierzyła kamera i model detekcji, od wymyślonych cech fantastycznych.",
   },
   yolo_result: {
-    title: "Zostań kontrolerem AI",
-    instruction: "Sprawdź wynik swojego skanu. Czy wysoki wynik pewności oznacza, że model nigdy się nie myli?",
-    explanation: "Nawet wysoki wynik pewności nie gwarantuje poprawnej odpowiedzi. Porównaj rozpoznanie z przedmiotem na zdjęciu.",
-    hint: "Wyobraź sobie dwa podobne przedmioty. Model może pomylić ich kształty, nawet gdy podaje wysoki wynik.",
+    title: "Weryfikacja pewności modelu",
+    instruction: "Sprawdź wynik detekcji. Czy wysoki wskaźnik pewności modelu (np. 90%) gwarantuje bezbłędne rozpoznanie?",
+    explanation: "Nawet gdy sztuczna inteligencja podaje wysoki procent pewności, może się pomylić! Dlatego człowiek zawsze sprawdza jej odpowiedzi.",
+    hint: "Pomyśl o nietypowym oświetleniu lub podobnych przedmiotach — czy model może być pewny błędnej odpowiedzi?",
   },
   gradcam_result: {
-    title: "Odkryj dwie warstwy obrazu",
-    instruction: "Przesuń suwak do obu końców lub użyj przycisków. Porównaj swoje zdjęcie i mapę aktywacji. Co oznaczają kolory?",
-    explanation: "To wizualizacja aktywacji sieci, a nie temperatura. Pomaga badać model, ale nie daje pewnego wyjaśnienia jego decyzji.",
-    hint: "Aparat nie mierzy temperatury. Kolory zostały dodane podczas analizy obrazu przez sieć.",
+    title: "Odkryj mapę ciepła",
+    instruction: "Przesuń suwak, aby porównać swoje zdjęcie z mapą cieplną. Co oznaczają cieplejsze barwy?",
+    explanation: "Ciepłe barwy (czerwienie i żółcie) wskazują najważniejsze miejsca na zdjęciu — to one zaważyły na decyzji sztucznej inteligencji.",
+    hint: "Mapa nie mierzy temperatury fizycznej przedmiotu — kolory obrazują matematyczną wagę uwagi algorytmu.",
   },
 } as const;
 
@@ -212,11 +212,11 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
               <div className="observation-reading">
                 <span>Wynik bieżącego skanu</span>
                 <strong>{confidence > 0 && detection ? translateDetectionLabel(detection.label) : "Brak pewnego rozpoznania"}</strong>
-                <small>Wynik pewności modelu, nie gwarancja.</small>
+                <small>Statystyczna pewność modelu (Confidence Score).</small>
               </div>
             </div>
             <div className="challenge-options confidence-options" role="group" aria-label="Czy AI może się mylić?">
-              {["Nie. Wysoki wynik oznacza, że AI zawsze ma rację.", "Tak. Nawet pewny siebie model może się pomylić."].map((option, index) => (
+              {["Nie. Wysoki wynik oznacza, że model nigdy się nie myli.", "Tak. Nawet pewny siebie model wymaga naukowej weryfikacji."].map((option, index) => (
                 <button key={option} type="button" className={choiceClass(index)} disabled={solved} aria-pressed={answer === index} onClick={() => setAnswer(index)}>{option}</button>
               ))}
             </div>
@@ -239,7 +239,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
               </div>
             </div>
             <div className="challenge-options confidence-options" role="group" aria-label="Co przedstawiają kolory?">
-              {["Pokazują, jak gorący jest przedmiot.", "Wyróżniają obszary aktywacji sieci."].map((option, index) => (
+              {["Pokazują fizyczną temperaturę badanego przedmiotu.", "Wskazują obszary największej uwagi i aktywacji sieci Grad-CAM."].map((option, index) => (
                 <button key={option} type="button" className={choiceClass(index)} disabled={solved || !compared} aria-pressed={answer === index} onClick={() => setAnswer(index)}>{option}</button>
               ))}
             </div>
@@ -253,7 +253,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
               <strong>{correct ? "✦ Kosmicznie! Zadanie wykonane!" : "Jeszcze jedna próba? Dasz radę!"}</strong>
               <p>{correct ? challenge.explanation : challenge.hint}</p>
             </div>
-          ) : <p>{hint || (stage === "gradcam_result" && !compared ? "Najpierw odkryj oba widoki: zdjęcie i mapę. Potem wybierz odpowiedź." : "Spokojnie, masz czas. Ta zabawa nie zmienia wyniku AI.")}</p>}
+          ) : <p>{hint || (stage === "gradcam_result" && !compared ? "Najpierw odkryj oba widoki: zdjęcie i mapę. Potem wybierz odpowiedź." : "Zastanów się chwilę i wskaż poprawną odpowiedź badawczą.")}</p>}
         </div>
         <div className="challenge-actions">
           {solved && correct && <button type="button" className="primary-button" onClick={() => finish(true)}>Leć dalej →</button>}

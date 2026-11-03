@@ -36,10 +36,32 @@ const HEATMAP_QUIZ_FEEDBACK_MS = 1600;
 
 
 const heatmapQuizOptions = [
-  { id: "important-areas", label: "👀 Miejsca, które były ważne dla decyzji AI" },
-  { id: "cold-object", label: "🧊 Czy przedmiot jest zimny" },
-  { id: "object-weight", label: "⚖️ Ile waży przedmiot" },
-  { id: "xp-points", label: "⭐ Ile punktów XP dostaniesz" },
+  { id: "important-areas", label: "🔥 Obszary obrazu, które najbardziej wpłynęły na decyzję AI" },
+  { id: "cold-object", label: "❄️ Fizyczną temperaturę powierzchni przedmiotu" },
+  { id: "object-weight", label: "⚖️ Masę i wagę zeskanowanego obiektu" },
+  { id: "xp-points", label: "⭐ Punkty bonusowe dla gracza" },
+] as const;
+
+const PREDICTION_SUGGESTIONS = [
+  { id: "telefon", label: "📱 Telefon" },
+  { id: "butelka", label: "🍾 Butelka" },
+  { id: "kubek", label: "☕ Kubek" },
+  { id: "myszka", label: "🖱️ Myszka" },
+  { id: "pilot", label: "🎮 Pilot" },
+  { id: "książka", label: "📚 Książka" },
+  { id: "klawiatura", label: "⌨️ Klawiatura" },
+  { id: "zegar", label: "⌚ Zegarek" },
+] as const;
+
+const SCIENTIFIC_NICKNAMES = [
+  "Odkrywca ŚFN",
+  "Profesor Pixel",
+  "Badacz Neuronów",
+  "Cyfrowy Mistrz",
+  "Mistrz Algorytmów",
+  "Młody Naukowiec",
+  "Kosmiczny Inżynier",
+  "Eksplorator AI",
 ] as const;
 
 
@@ -216,8 +238,8 @@ function ActivationGridOverlay() {
       </svg>
       
       <div className="matrix-rain">
-        <p>Każdy punkt to neuron, a linie pokazują połączenia.</p>
-        <p>To uproszczony schemat sieci, nie podgląd obliczeń modelu.</p>
+        <p>Punkty reprezentują sztuczne neurony, a linie to wagi połączeń synaptycznych.</p>
+        <p>Warstwy splotowe i gęste przekazują sygnał aż do wyliczenia decyzji klasyfikatora.</p>
       </div>
     </div>
   );
@@ -1250,12 +1272,36 @@ export default function Scanner() {
                   {processStage === "prediction" && (
                     <form className="education-interaction-card" onSubmit={handlePredictionSubmit}>
                       <div className="education-orbit-icon" aria-hidden="true">🤖</div>
-                      <label htmlFor="prediction-input">Jak myślisz, co jest na skanerze?</label>
+                      <label htmlFor="prediction-input">Jak myślisz, co widzi sztuczna inteligencja?</label>
+                      <p className="prediction-quick-hint">Wybierz jeden z popularnych obiektów lub wpisz własny:</p>
+                      <div className="prediction-quick-options" role="group" aria-label="Szybki wybór obiektu">
+                        {PREDICTION_SUGGESTIONS.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={`prediction-chip ${predictionInput.toLowerCase() === item.id ? "is-selected" : ""}`}
+                            disabled={predictionSubmitted}
+                            onClick={() => {
+                              setPredictionInput(item.id);
+                              if (!predictionSubmittedRef.current) {
+                                predictionSubmittedRef.current = true;
+                                setPredictionSubmitted(true);
+                                setPredictionAnswer(item.id);
+                                const resolve = predictionResolverRef.current;
+                                predictionResolverRef.current = null;
+                                resolve?.(item.id);
+                              }
+                            }}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
                       <input
                         id="prediction-input"
                         value={predictionInput}
                         onChange={(event) => setPredictionInput(event.target.value)}
-                        placeholder="np. myszka, telefon, pilot..."
+                        placeholder="lub wpisz ręcznie np. myszka, telefon, pilot..."
                         disabled={predictionSubmitted}
                         autoComplete="off"
                       />
@@ -1360,10 +1406,38 @@ export default function Scanner() {
                         <span>Bonus: +{bonusXp} XP</span>
                         <strong>Razem: +{cardTotalXp} XP</strong>
                       </div>
+                      <div className="nickname-generator-row">
+                        <button
+                          type="button"
+                          className="nickname-random-btn"
+                          onClick={() => {
+                            const randomNick = SCIENTIFIC_NICKNAMES[Math.floor(Math.random() * SCIENTIFIC_NICKNAMES.length)];
+                            setAuthor(randomNick);
+                            authorRef.current = randomNick;
+                          }}
+                        >
+                          🎲 Losuj ksywkę badacza
+                        </button>
+                        <div className="nickname-quick-presets">
+                          {["🚀 Odkrywca ŚFN", "🧠 Badacz AI", "🔬 Młody Naukowiec"].map((nick) => (
+                            <button
+                              key={nick}
+                              type="button"
+                              className="nickname-chip"
+                              onClick={() => {
+                                setAuthor(nick);
+                                authorRef.current = nick;
+                              }}
+                            >
+                              {nick}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                       <input
                         value={author}
                         onChange={handleAuthorChange}
-                        placeholder="np. Odkrywca Jasiu"
+                        placeholder="lub wpisz swój pseudonim..."
                         style={{ padding: '12px', width: '100%', borderRadius: '8px', border: '2px solid var(--gold)', background: 'var(--space-darker)', color: 'white', fontSize: '1.1rem', outline: 'none', boxShadow: '0 0 15px rgba(255, 215, 0, 0.2)' }}
                       />
                       <button onClick={submitToLeaderboard} className="primary-button" style={{ marginTop: '16px', width: '100%', background: 'linear-gradient(90deg, #ffd700, #ff8c00)' }}>
