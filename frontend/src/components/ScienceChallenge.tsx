@@ -9,12 +9,12 @@ export type ChallengeStage = Extract<ScanStage, "scanning" | "activation_grid" |
 const challenges = {
   scanning: {
     title: "Znajdź kosmiczną krawędź",
-    instruction: "Filtry szukają wzorów. Który obrazek ma jasną pionową linię pośrodku?",
+    instruction: "Wskaż jasną, pionową linię po środku:",
     explanation: "Taką prostą cechę może wykrywać filtr. Wiele cech pomaga później rozpoznawać kształty.",
     hint: "Pionowa linia biegnie z góry do dołu — odszukaj trzy jasne piksele ułożone w środkowej kolumnie.",
   },
   activation_grid: {
-    title: "Propagacja sygnału w sieci neuronowej",
+    title: "Przepływ informacji w sieci neuronowej",
     instruction: "Uruchom warstwy po kolei: piksele → cechy → rozpoznanie. Dotknij trzech stacji!",
     explanation: "Warstwy sieci przekazują informacje dalej: sztuczne neurony sumują swoje głosy i wspólnie podejmują decyzję!",
     hint: "Rozpocznij od warstwy wejściowej (piksele), przejdź przez warstwę ukrytą (cechy), aż do decyzji modelu.",
@@ -33,7 +33,7 @@ const challenges = {
   },
   gradcam_result: {
     title: "Odkryj mapę ciepła",
-    instruction: "Przesuń suwak, aby porównać swoje zdjęcie z mapą cieplną. Co oznaczają cieplejsze barwy?",
+    instruction: "Co oznaczają cieplejsze barwy?",
     explanation: "Ciepłe barwy (czerwienie i żółcie) wskazują najważniejsze miejsca na zdjęciu — to one zaważyły na decyzji sztucznej inteligencji.",
     hint: "Mapa nie mierzy temperatury fizycznej przedmiotu — kolory obrazują matematyczną wagę uwagi algorytmu.",
   },
@@ -73,7 +73,6 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
   const correct = stage === "activation_grid" ? solved : answer === 1;
   const detection = scanResult?.detections?.[0];
   const confidence = detection && Number.isFinite(detection.confidence) ? Math.round(Math.max(0, Math.min(1, detection.confidence)) * 100) : 0;
-  const compared = seenPhoto && seenMap;
   const choiceClass = (index: number) => `challenge-option ${answer === index ? `is-selected ${correct ? "is-answer-correct" : "is-answer-retry"}` : ""}`;
 
   useEffect(() => {
@@ -188,13 +187,17 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
         )}
 
         {stage === "gemini_result" && (
-          <div className="challenge-options story-options" role="group" aria-label="Wskaż fantastyczną opowieść">
-            {["Aparat zrobił zdjęcie przedmiotu.", "Artefakt otwiera portale do innej galaktyki."].map((option, index) => (
-              <button key={option} type="button" className={choiceClass(index)} disabled={solved} aria-pressed={answer === index} onClick={() => setAnswer(index)}>
-                <span aria-hidden="true">{index === 0 ? "📷" : "🪐"}</span>{option}
-              </button>
-            ))}
-          </div>
+          <>
+            <div className="challenge-task-badge" aria-hidden="true">✨ Twoje zadanie: wskaż halucynację AI</div>
+            <div className="challenge-options story-options" role="group" aria-label="Wskaż fantastyczną opowieść">
+              {["Aparat zrobił zdjęcie przedmiotu.", "Artefakt otwiera portale do innej galaktyki."].map((option, index) => (
+                <button key={option} type="button" className={`${choiceClass(index)} challenge-btn-story`} disabled={solved} aria-pressed={answer === index} onClick={() => setAnswer(index)}>
+                  <span className="choice-indicator" aria-hidden="true">{index === 0 ? "📷 Prawda:" : "🪐 Halucynacja:"}</span>
+                  <span>{option}</span>
+                </button>
+              ))}
+            </div>
+          </>
         )}
 
         {stage === "yolo_result" && (
@@ -212,12 +215,23 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
               <div className="observation-reading">
                 <span>Wynik bieżącego skanu</span>
                 <strong>{confidence > 0 && detection ? translateDetectionLabel(detection.label) : "Brak pewnego rozpoznania"}</strong>
-                <small>Statystyczna pewność modelu (Confidence Score).</small>
+                <small>Statystyczna pewność modelu.</small>
               </div>
             </div>
+            <div className="challenge-task-badge" aria-hidden="true">🎯 Twoje zadanie: wybierz odpowiedź</div>
             <div className="challenge-options confidence-options" role="group" aria-label="Czy AI może się mylić?">
-              {["Nie. Wysoki wynik oznacza, że model nigdy się nie myli.", "Tak. Nawet pewny siebie model wymaga naukowej weryfikacji."].map((option, index) => (
-                <button key={option} type="button" className={choiceClass(index)} disabled={solved} aria-pressed={answer === index} onClick={() => setAnswer(index)}>{option}</button>
+              {["Nie. Wysoki wynik oznacza, że model nigdy się nie myli.", "Tak. Nawet pewny siebie model może się pomylić."].map((option, index) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={`${choiceClass(index)} challenge-btn-${index === 0 ? "neg" : "pos"}`}
+                  disabled={solved}
+                  aria-pressed={answer === index}
+                  onClick={() => setAnswer(index)}
+                >
+                  <span className="choice-indicator">{index === 0 ? "❌" : "✅"}</span>
+                  <span>{option}</span>
+                </button>
               ))}
             </div>
           </>
@@ -238,9 +252,13 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
                 <button type="button" aria-pressed={mapOpacity === 100} onClick={() => compareLayers(100)}>🌈 Mapa {seenMap ? "✓" : ""}</button>
               </div>
             </div>
+            <div className="challenge-task-badge" aria-hidden="true">🔥 Twoje zadanie: co pokazują barwy?</div>
             <div className="challenge-options confidence-options" role="group" aria-label="Co przedstawiają kolory?">
-              {["Pokazują fizyczną temperaturę badanego przedmiotu.", "Wskazują obszary największej uwagi i aktywacji sieci Grad-CAM."].map((option, index) => (
-                <button key={option} type="button" className={choiceClass(index)} disabled={solved || !compared} aria-pressed={answer === index} onClick={() => setAnswer(index)}>{option}</button>
+              {["Pokazują fizyczną temperaturę badanego przedmiotu.", "Wskazują najważniejsze miejsca, na które patrzyła sztuczna inteligencja."].map((option, index) => (
+                <button key={option} type="button" className={`${choiceClass(index)} challenge-btn-interactive`} disabled={solved} aria-pressed={answer === index} onClick={() => setAnswer(index)}>
+                  <span className="choice-indicator">{index === 0 ? "🌡️" : "🔥"}</span>
+                  <span>{option}</span>
+                </button>
               ))}
             </div>
           </>
@@ -253,7 +271,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
               <strong>{correct ? "✦ Kosmicznie! Zadanie wykonane!" : "Jeszcze jedna próba? Dasz radę!"}</strong>
               <p>{correct ? challenge.explanation : challenge.hint}</p>
             </div>
-          ) : <p>{hint || (stage === "gradcam_result" && !compared ? "Najpierw odkryj oba widoki: zdjęcie i mapę. Potem wybierz odpowiedź." : "Zastanów się chwilę i wskaż poprawną odpowiedź badawczą.")}</p>}
+          ) : hint ? <p className="challenge-hint-text">{hint}</p> : null}
         </div>
         <div className="challenge-actions">
           {solved && correct && <button type="button" className="primary-button" onClick={() => finish(true)}>Leć dalej →</button>}

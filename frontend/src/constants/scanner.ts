@@ -7,7 +7,7 @@ export const stageMessages: Record<ScanStage, string> = {
   prediction: "🤖 Zgadnij, co zobaczy AI!",
   scanning: "Skanowanie znaleziska! 🖼️",
   yolo_result: "Rozpoznano obiekt! 🔎",
-  heatmap_quiz: "Co pokaże kolorowa mapa cieplna AI?",
+  heatmap_quiz: "Co pokaże mapa cieplna Sztucznej Inteligencji?",
   gradcam_result: "Wyjaśnienie decyzji 🌐",
   activation_grid: "Aktywacja neuronów! 🧠",
   gemini_result: "Tworzenie karty odkrywcy!",
@@ -18,25 +18,22 @@ export const stageMessages: Record<ScanStage, string> = {
 export const stageCopy: Record<ScreenMode, string> = {
   start:
     "Witaj na Śląskim Festiwalu Nauki! 👋 Zobacz krok po kroku, jak sztuczna inteligencja analizuje obraz: od pojedynczych pikseli po zaawansowane wnioskowanie.",
-  prepare:
-    "Połóż cokolwiek fajnego na skanerze na stoisku. Skaner sam zrobi zdjęcie, gdy wykryje jakiś przedmiot!",
-  scanning:
-    "Patrz! Skaner zaczyna tworzyć mapę cech! 🗺️",
-  analysis:
-    "Sztuczna sieć neuronowa rozpoczyna przetwarzanie danych!",
+  prepare: "",
+  scanning: "",
+  analysis: "",
   card:
     "Gotowe! Generatywny model AI przygotował unikalną Kartę Odkrywcy. Wpisz swój pseudonim i dołącz do rankingu!",
   error: "Wystąpił błąd analizy. Poproś o pomoc opiekuna stanowiska naukowego.",
 };
 
 export const stageSubtitle: Partial<Record<ScanStage, string>> = {
-  object_detected: "Algorytm skanera wykrył ruch na stoisku! Ciekawe, co tym razem znaleźliście..",
-  prediction: "Jak myślisz, co jest na skanerze?",
-  activation_grid: "Sztuczny mózg inteligencji zaczyna działać!",
-  yolo_result: "Model detekcji YOLO zlokalizował obiekt i oszacował stopień pewności!",
-  heatmap_quiz: "Jak sądzisz: na które fragmenty zdjęcia sztuczna inteligencja zwróciła największą uwagę?",
-  gradcam_result: "Spójrzmy dlaczego Sztuczna Inteligencja podjęła taką decyzję!",
-  gemini_result: "Ostatni krok! Potężny model językowy analizuje dane i własnymi słowami pisze opowieść o Twoim skarbie.",
+  object_detected: "",
+  prediction: "",
+  activation_grid: "",
+  yolo_result: "",
+  heatmap_quiz: "",
+  gradcam_result: "",
+  gemini_result: "",
 };
 
 export const ttsLines: Partial<Record<ScanStage, string>> = {
@@ -65,13 +62,13 @@ export const missionSteps = [
 export const stageTransitions: Partial<
   Record<ScanStage, { emoji: string; label: string; kidLine: string }>
 > = {
-  prediction: { emoji: "🤖", label: "Hipoteza badawcza", kidLine: "Najpierw stawiasz hipotezę, potem sprawdzamy model AI!" },
-  scanning: { emoji: "🔎", label: "Skanowanie Znaleziska", kidLine: "Filtry splotowe rozpoczynają analizę!" },
-  yolo_result: { emoji: "🎯", label: "Rozpoznanie obiektu", kidLine: "Model YOLO zlokalizował Twój obiekt!" },
+  prediction: { emoji: "🤖", label: "Hipoteza badawcza", kidLine: "Pomyśl, co sztuczna inteligencja wykryje na skanie.." },
+  scanning: { emoji: "🔎", label: "Skanowanie Znaleziska", kidLine: "Sztuczna inteligencja rozpoczyna analizę!" },
+  yolo_result: { emoji: "🎯", label: "Rozpoznanie obiektu", kidLine: "Model analizujący przedmiot przyniósł wyniki!" },
   heatmap_quiz: { emoji: "🔥", label: "Pytanie o mapę uwagi", kidLine: "Zgadnij, które cechy zwróciły uwagę modelu!" },
-  gradcam_result: { emoji: "🔥", label: "Mapa Grad-CAM", kidLine: "Wyjaśnienie decyzji modelu w praktyce!" },
-  activation_grid: { emoji: "🧠", label: "Aktywacja neuronów", kidLine: "Impuls przepływa przez warstwy sieci!" },
-  gemini_result: { emoji: "✨", label: "Karta odkrywcy", kidLine: "Model językowy syntezuje opis!" },
+  gradcam_result: { emoji: "🔥", label: "Mapa ciepła", kidLine: "Wyjaśnienie decyzji modelu w praktyce!" },
+  activation_grid: { emoji: "🧠", label: "Aktywacja neuronów", kidLine: "Informacje przepływają przez kolejne warstwy sztucznego mózgu!" },
+  gemini_result: { emoji: "✨", label: "Karta odkrywcy", kidLine: "Sztuczna inteligencja tworzy wpis do kosmicznej bazy danych!" },
   card_result: { emoji: "🏆", label: "Karta gotowa!", kidLine: "Świetna praca naukowa!" },
 };
 
@@ -94,7 +91,7 @@ export const scienceFacts: Partial<Record<ScanStage, { emoji: string; title: str
   scanning: {
     emoji: "🔎",
     title: "Mapa cech",
-    body: "Małe okienko przesuwa się po każdym pikselu obrazka, pokolei zapisując napotkane informacje oraz zamieniając je na liczby.",
+    body: "Małe okienko przesuwa się po każdym pikselu obrazka, pokolei zapisując napotkane informacje oraz zamieniając je na język zrozumiały dla komputera.",
   },
   activation_grid: {
     emoji: "🧠",
@@ -108,8 +105,8 @@ export const scienceFacts: Partial<Record<ScanStage, { emoji: string; title: str
   },
   heatmap_quiz: {
     emoji: "🔥",
-    title: "Wyjaśnialna AI (Explainable AI)",
-    body: "Metoda Grad-CAM oblicza gradienty wag sieci i nakłada mapę uwagi na oryginalne zdjęcie badawcze.",
+    title: "Mapa cieplna",
+    body: "Kolory na zdjęciu pokazują, na które fragmenty sztuczna inteligencja zwróciła największą uwagę przed podjęciem decyzji.",
   },
   gradcam_result: {
     emoji: "🔥",

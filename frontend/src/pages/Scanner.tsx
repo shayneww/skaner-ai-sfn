@@ -32,7 +32,7 @@ import {
   getCardRarityClass,
 } from "../utils/scanner";
 
-const HEATMAP_QUIZ_FEEDBACK_MS = 1600;
+const HEATMAP_QUIZ_FEEDBACK_MS = 3600;
 
 
 const heatmapQuizOptions = [
@@ -906,7 +906,7 @@ export default function Scanner() {
       setIsStageActive(false);
       setProcessStage("scanning");
       bumpStageTransition("scanning");
-      setStageDetail("Analiza trwa. Wybrany model sprawdza zdjęcie, a model językowy przygotowuje kartę.");
+      setStageDetail("Rozpoczęliśmy analizę. Wybrany przez ciebie model skanera sprawdza zdjęcie.");
 
       const blob = await fetch(targetImage, { signal: controller.signal }).then((res) => res.blob());
       assertCurrent();
@@ -1036,6 +1036,16 @@ export default function Scanner() {
     authorRef.current = e.target.value;
   };
 
+  // Reset scroll to top on every stage change
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    const page = document.querySelector(".scanner-page") as HTMLElement | null;
+    if (page) page.scrollTop = 0;
+    const main = document.querySelector("main") as HTMLElement | null;
+    if (main) main.scrollTop = 0;
+  }, [processStage, screenMode]);
   useEffect(() => { capturePhotoRef.current = capturePhoto; }, [capturePhoto]);
   useEffect(() => { handleScanRef.current = handleScan; }, [handleScan]);
 

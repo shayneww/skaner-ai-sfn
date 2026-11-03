@@ -1,14 +1,14 @@
 import type { ScanStage } from "../types/scanner";
 
 const lessons: Partial<Record<ScanStage, { title: string; description: string; kind: string }>> = {
-  prediction: { title: "Najpierw twoja hipoteza", description: "Naukowcy zaczynają od pytania. Twoje przypuszczenie porównamy z odpowiedzią AI.", kind: "hypothesis" },
-  scanning: { title: "Od pikseli do cech", description: "Filtry szukają prostych wzorów: krawędzi, kolorów i kształtów.", kind: "pixels" },
-  activation_grid: { title: "Razem łączymy wskazówki", description: "Kolejne warstwy sieci łączą proste cechy w coraz bardziej złożone wzory.", kind: "network" },
-  yolo_result: { title: "Kształt staje się wskazówką", description: "Model zaznacza obiekt ramką i dopasowuje go do kategorii poznanych podczas treningu.", kind: "detect" },
-  heatmap_quiz: { title: "Gdzie szukać wskazówek?", description: "Mapa uwagi pomaga nam badać, które obszary obrazu wyróżniają się w modelu.", kind: "heatmap" },
-  gradcam_result: { title: "Kolory pokazują uwagę", description: "Ciepłe kolory wyróżniają obszary aktywacji. To nie temperatura przedmiotu!", kind: "heatmap" },
-  gemini_result: { title: "Z rozpoznania powstaje opowieść", description: "Model językowy dostaje nazwę obiektu i wymyśla fantastyczną historię. To zabawa, nie fakt naukowy.", kind: "story" },
-  card_result: { title: "Odkrycie zapisane!", description: "Zdjęcie, rozpoznanie i opowieść łączą się w twoją Kartę Odkrywcy.", kind: "story" },
+  prediction: { title: "Najpierw twoja hipoteza..", description: "", kind: "hypothesis" },
+  scanning: { title: "Od pikseli do kształtów..", description: "", kind: "pixels" },
+  activation_grid: { title: "Razem łączymy wskazówki..", description: "", kind: "network" },
+  yolo_result: { title: "Kształt staje się wskazówką..", description: "", kind: "detect" },
+  heatmap_quiz: { title: "Gdzie szukać wskazówek?..", description: "", kind: "heatmap" },
+  gradcam_result: { title: "Kolory pokazują uwagę..", description: "", kind: "heatmap" },
+  gemini_result: { title: "Z rozpoznania powstaje opowieść..", description: "", kind: "story" },
+  card_result: { title: "Odkrycie zapisane!", description: "", kind: "story" },
 };
 
 export function ScienceIllustration({ stage, compact = false, onActivate, activated = false }: {
@@ -106,11 +106,11 @@ export function ScienceIllustration({ stage, compact = false, onActivate, activa
           </g>
         )}
       </svg>
-      <figcaption>
+      <figcaption className="science-illustration-caption">
         <strong>{lesson.title}</strong>
-        <span role={onActivate ? "status" : undefined}>{onActivate
-          ? activated ? "Cechy przekazane do kolejnej warstwy!" : "Dotknij schematu, aby przekazać cechy do kolejnej warstwy."
-          : lesson.description}</span>
+        {onActivate && (
+          <span role="status" className="challenge-sr-only">{activated ? "Cechy przekazane do kolejnej warstwy!" : ""}</span>
+        )}
       </figcaption>
     </figure>
   );
