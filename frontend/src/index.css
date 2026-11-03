@@ -3268,12 +3268,12 @@ select:focus-visible {
   text-transform: uppercase;
 }
 .fact-content { animation: fact-pop .32s ease-out both; }
-.fact-emoji { display: block; margin-top: 9px; font-size: 1.8rem; filter: drop-shadow(0 0 10px rgba(139, 244, 255, .4)); }
+.fact-emoji { display: block; margin-top: 9px; font-size: 3.0rem; filter: drop-shadow(0 0 10px rgba(139, 244, 255, .4)); }
 .fact-content h2,
-.warmup-quiz h2 { margin: 3px 0 5px; color: #fff; font: 700 1.08rem/1.2 var(--font-display); }
+.warmup-quiz h2 { margin: 3px 0 5px; color: #fff; font: 700 1.8rem/1.2 var(--font-display); }
 /* Rezerwa wysokości pod najdłuższą ciekawostkę (4 linie) — przełączanie
    ciekawostek nie podskakuje. */
-.fact-content p { min-height: 5.7em; margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.45; }
+.fact-content p { min-height: 5.7em; margin: 0; color: var(--muted); font-size: 1.1rem; line-height: 1.45; }
 .fact-next-button {
   display: inline-flex;
   align-items: center;
@@ -3283,7 +3283,7 @@ select:focus-visible {
   border: 0;
   background: transparent;
   color: var(--moon);
-  font-size: .84rem;
+  font-size: 1.2rem;
   font-weight: 800;
   cursor: pointer;
 }

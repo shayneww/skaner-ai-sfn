@@ -1,10 +1,10 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import confetti from "canvas-confetti";
-import Mascot, { type MascotMood } from "./Mascot";
-import { ScienceIllustration } from "./ScienceIllustration";
-import { speak, speech } from "../utils/tts";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { scienceFacts } from "../constants/scanner";
 import type { ScanStage } from "../types/scanner";
+import { speak, speech } from "../utils/tts";
+import Mascot, { type MascotMood } from "./Mascot";
+import { ScienceIllustration } from "./ScienceIllustration";
 
 /* Kącik małego odkrywcy na ekranie startowym.
    Gierki ze „skaner-ai-stare” (ciekawostki, rozgrzewka, sekretna zagadka
@@ -13,13 +13,41 @@ import type { ScanStage } from "../types/scanner";
    znika, a panel nie rośnie, bo wszystkie zakładki dzielą jedno miejsce. */
 
 const explorerFacts = [
-  { emoji: "🧠", title: "AI uczy się na przykładach", text: "Pokazujemy komputerowi mnóstwo zdjęć, żeby nauczył się rozpoznawać wzory — trochę jak nauka nowych słówek!" },
-  { emoji: "🧩", title: "AI uczy się krok po kroku", text: "Najpierw model dostrzega proste linie i kształty, a później łączy je w bardziej złożone wzory." },
-  { emoji: "📸", title: "Zdjęcie to miliony liczb", text: "Dla komputera obraz składa się z pikseli. Każdy piksel ma swoje liczby opisujące kolor i jasność." },
-  { emoji: "🕵️", title: "AI też może się pomylić", text: "Model zgaduje na podstawie tego, czego się nauczył. Dlatego warto sprawdzać jego odpowiedzi i zadawać pytania!" },
-  { emoji: "🎨", title: "Kolory to tylko liczby", text: "Komputer nie widzi barw tak jak Ty. Zna liczby: ile czerwieni, zieleni i niebieskiego kryje się w każdym pikselu." },
-  { emoji: "🧩", title: "Błąd pomaga się uczyć", text: "Naukowcy poprawiają AI dzięki pomyłkom. Każda zła odpowiedź modelu to wskazówka, co trzeba wytrenować lepiej!" },
-  { emoji: "🛰️", title: "AI pomaga naukowcom", text: "Sieci neuronowe przewidują pogodę, szukają nowych planet i pomagają lekarzom dostrzec choroby na zdjęciach rentgenowskich." },
+  {
+    emoji: "🧠",
+    title: "Sztuczna inteligencja uczy się na przykładach",
+    text: "Pokazujemy komputerowi mnóstwo zdjęć, żeby nauczył się rozpoznawać wzory — trochę jak nauka nowych słówek!",
+  },
+  {
+    emoji: "🧩",
+    title: "AI uczy się krok po kroku",
+    text: "Najpierw model dostrzega proste linie i kształty, a później łączy je w bardziej złożone wzory.",
+  },
+  {
+    emoji: "📸",
+    title: "Zdjęcie to miliony liczb",
+    text: "Dla komputera obraz składa się z pikseli. Każdy piksel ma swoje liczby opisujące kolor i jasność.",
+  },
+  {
+    emoji: "🕵️",
+    title: "AI też może się pomylić",
+    text: "Model zgaduje na podstawie tego, czego się nauczył. Dlatego warto sprawdzać jego odpowiedzi i zadawać pytania!",
+  },
+  {
+    emoji: "🎨",
+    title: "Kolory to tylko liczby",
+    text: "Komputer nie widzi barw tak jak Ty. Zna liczby: ile czerwieni, zieleni i niebieskiego kryje się w każdym pikselu.",
+  },
+  {
+    emoji: "🧩",
+    title: "Błąd pomaga się uczyć",
+    text: "Naukowcy poprawiają AI dzięki pomyłkom. Każda zła odpowiedź modelu to wskazówka, co trzeba wytrenować lepiej!",
+  },
+  {
+    emoji: "🛰️",
+    title: "AI pomaga naukowcom",
+    text: "Sieci neuronowe przewidują pogodę, szukają nowych planet i pomagają lekarzom dostrzec choroby na zdjęciach rentgenowskich.",
+  },
 ];
 
 /* Mini-gra: dziecko odsłania kilka pikseli i zgaduje, co się pod nimi chowa.
@@ -90,10 +118,14 @@ const pixelPuzzles: PixelPuzzle[] = [
   },
 ];
 
-
-
 /* Zakładka 1: dotychczasowa ilustracja + możliwość przejścia przez kolejne kroki misji. */
-const lessonStages: ScanStage[] = ["scanning", "yolo_result", "gradcam_result", "activation_grid", "gemini_result"];
+const lessonStages: ScanStage[] = [
+  "scanning",
+  "yolo_result",
+  "gradcam_result",
+  "activation_grid",
+  "gemini_result",
+];
 
 function HowAiWorks() {
   const [lessonIndex, setLessonIndex] = useState(0);
@@ -108,11 +140,22 @@ function HowAiWorks() {
     <div className="corner-lessons">
       <ScienceIllustration stage={lessonStages[lessonIndex]} compact />
       <div className="corner-lessons-nav">
-        <div className="fact-dots" aria-label={`Krok ${lessonIndex + 1} z ${lessonStages.length}`}>
-          {lessonStages.map((stage, index) => <span key={stage} className={index === lessonIndex ? "is-active" : ""} />)}
+        <div
+          className="fact-dots"
+          aria-label={`Krok ${lessonIndex + 1} z ${lessonStages.length}`}
+        >
+          {lessonStages.map((stage, index) => (
+            <span
+              key={stage}
+              className={index === lessonIndex ? "is-active" : ""}
+            />
+          ))}
         </div>
         <button className="fact-next-button" type="button" onClick={nextLesson}>
-          {lessonIndex === lessonStages.length - 1 ? "Od początku" : "Następny krok"} <span aria-hidden="true">→</span>
+          {lessonIndex === lessonStages.length - 1
+            ? "Od początku"
+            : "Następny krok"}{" "}
+          <span aria-hidden="true">→</span>
         </button>
       </div>
     </div>
@@ -137,13 +180,23 @@ function FactCarousel({ onDone }: { onDone: () => void }) {
   return (
     <section className="fact-card" aria-live="polite">
       <div className="playground-heading">
-        <span aria-hidden="true">💡</span><span>Ciekawostka {factIndex + 1}/{explorerFacts.length}</span>
+        <span aria-hidden="true">💡</span>
+        <span>
+          Ciekawostka {factIndex + 1}/{explorerFacts.length}
+        </span>
         <div className="fact-dots" aria-hidden="true">
-          {explorerFacts.map((item, index) => <span key={item.title} className={index === factIndex ? "is-active" : ""} />)}
+          {explorerFacts.map((item, index) => (
+            <span
+              key={item.title}
+              className={index === factIndex ? "is-active" : ""}
+            />
+          ))}
         </div>
       </div>
       <div className="fact-content" key={factIndex}>
-        <span className="fact-emoji" aria-hidden="true">{fact.emoji}</span>
+        <span className="fact-emoji" aria-hidden="true">
+          {fact.emoji}
+        </span>
         <h2>{fact.title}</h2>
         <p>{fact.text}</p>
       </div>
@@ -167,24 +220,36 @@ type WarmupQuestion = {
 const warmupQuestions: WarmupQuestion[] = [
   {
     question: "Co pokazuje mapa ciepła?",
-    options: [{ id: "heatmap", label: "🔥 Ważne miejsca na zdjęciu" }, { id: "temperature", label: "🌡️ Temperaturę przedmiotu" }],
+    options: [
+      { id: "heatmap", label: "🔥 Ważne miejsca na zdjęciu" },
+      { id: "temperature", label: "🌡️ Temperaturę przedmiotu" },
+    ],
     correctId: "heatmap",
     correct: "Brawo, detektywie! To właśnie miejsca, które pomogły AI. 🎉",
-    wrong: "Prawie! To mapa uwagi AI, a nie termometr. Sprawdzisz to podczas misji! 🧭",
+    wrong:
+      "Prawie! To mapa uwagi AI, a nie termometr. Sprawdzisz to podczas misji! 🧭",
   },
   {
     question: "Z czego dla komputera składa się zdjęcie?",
-    options: [{ id: "pixels", label: "🔢 Z pikseli, czyli liczb" }, { id: "paint", label: "🎨 Z prawdziwej farby" }],
+    options: [
+      { id: "pixels", label: "🔢 Z pikseli, czyli liczb" },
+      { id: "paint", label: "🎨 Z prawdziwej farby" },
+    ],
     correctId: "pixels",
     correct: "Dokładnie! Każdy piksel to liczby opisujące kolor i jasność. 🧮",
-    wrong: "Nie tym razem! Komputer widzi tylko liczby — po jednej paczce na każdy piksel. 🔢",
+    wrong:
+      "Nie tym razem! Komputer widzi tylko liczby — po jednej paczce na każdy piksel. 🔢",
   },
   {
     question: "Czy AI zawsze ma rację?",
-    options: [{ id: "no", label: "🕵️ Nie, czasem się myli" }, { id: "yes", label: "💯 Tak, zawsze" }],
+    options: [
+      { id: "no", label: "🕵️ Nie, czasem się myli" },
+      { id: "yes", label: "💯 Tak, zawsze" },
+    ],
     correctId: "no",
     correct: "Tak jest! Dlatego człowiek sprawdza odpowiedzi AI. 🔎",
-    wrong: "AI też się myli! Zgaduje na podstawie przykładów, więc warto ją sprawdzać. 🙂",
+    wrong:
+      "AI też się myli! Zgaduje na podstawie przykładów, więc warto ją sprawdzać. 🙂",
   },
 ];
 
@@ -200,18 +265,35 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
   const choose = (id: string) => {
     if (answer) return;
     setAnswer(id);
-    void speak(id === item.correctId ? "Brawo! Świetna odpowiedź." : "Dobra próba. Sprawdź właściwą odpowiedź na ekranie.", `warmup-answer-${questionIndex}`, { replace: true });
+    void speak(
+      id === item.correctId
+        ? "Brawo! Świetna odpowiedź."
+        : "Dobra próba. Sprawdź właściwą odpowiedź na ekranie.",
+      `warmup-answer-${questionIndex}`,
+      { replace: true },
+    );
     if (id === item.correctId) {
       setScore((value) => value + 1);
-      confetti({ particleCount: 45, spread: 65, origin: { y: 0.72 }, colors: ["#8bf4ff", "#ffe78a", "#ff8ad8"] });
+      confetti({
+        particleCount: 45,
+        spread: 65,
+        origin: { y: 0.72 },
+        colors: ["#8bf4ff", "#ffe78a", "#ff8ad8"],
+      });
     }
     if (isLast) onDone();
   };
 
   const next = () => {
     setQuestionIndex((questionIndex + 1) % warmupQuestions.length);
-    speech.enterStage(`corner-quiz-${(questionIndex + 1) % warmupQuestions.length}`);
-    void speak(warmupQuestions[(questionIndex + 1) % warmupQuestions.length].question, "question", { replace: true });
+    speech.enterStage(
+      `corner-quiz-${(questionIndex + 1) % warmupQuestions.length}`,
+    );
+    void speak(
+      warmupQuestions[(questionIndex + 1) % warmupQuestions.length].question,
+      "question",
+      { replace: true },
+    );
     if (isLast) setScore(0);
     setAnswer(null);
   };
@@ -219,9 +301,17 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
   return (
     <section className="warmup-quiz" aria-labelledby="warmup-title">
       <div className="playground-heading">
-        <span aria-hidden="true">🚀</span><span>Pytanie {questionIndex + 1}/{warmupQuestions.length}</span>
+        <span aria-hidden="true">🚀</span>
+        <span>
+          Pytanie {questionIndex + 1}/{warmupQuestions.length}
+        </span>
         <div className="fact-dots" aria-hidden="true">
-          {warmupQuestions.map((question, index) => <span key={question.question} className={index === questionIndex ? "is-active" : ""} />)}
+          {warmupQuestions.map((question, index) => (
+            <span
+              key={question.question}
+              className={index === questionIndex ? "is-active" : ""}
+            />
+          ))}
         </div>
       </div>
       <h2 id="warmup-title">{item.question}</h2>
@@ -232,7 +322,17 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
             type="button"
             onClick={() => choose(option.id)}
             disabled={!!answer}
-            className={answer === option.id ? (isCorrect ? "is-correct" : "is-wrong") : answer && option.id === item.correctId ? "is-correct" : answer ? "is-muted" : ""}
+            className={
+              answer === option.id
+                ? isCorrect
+                  ? "is-correct"
+                  : "is-wrong"
+                : answer && option.id === item.correctId
+                  ? "is-correct"
+                  : answer
+                    ? "is-muted"
+                    : ""
+            }
           >
             {option.label}
           </button>
@@ -240,22 +340,30 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
       </div>
       {answer && (
         <div className="reaction-response" role="status">
-          <Mascot mood={isLast && score === warmupQuestions.length ? "proud" : mood} />
-          <p className={`warmup-feedback ${isCorrect ? "is-correct" : "is-wrong"}`}>
+          <Mascot
+            mood={isLast && score === warmupQuestions.length ? "proud" : mood}
+          />
+          <p
+            className={`warmup-feedback ${isCorrect ? "is-correct" : "is-wrong"}`}
+          >
             {isCorrect ? item.correct : item.wrong}
-            {isLast && <small className="warmup-score">Wynik: {score}/{warmupQuestions.length} ⭐</small>}
+            {isLast && (
+              <small className="warmup-score">
+                Wynik: {score}/{warmupQuestions.length} ⭐
+              </small>
+            )}
           </p>
         </div>
       )}
       {answer && (
         <button className="fact-next-button" type="button" onClick={next}>
-          {isLast ? "Zagraj jeszcze raz" : "Następne pytanie"} <span aria-hidden="true">→</span>
+          {isLast ? "Zagraj jeszcze raz" : "Następne pytanie"}{" "}
+          <span aria-hidden="true">→</span>
         </button>
       )}
     </section>
   );
 }
-
 
 function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
   const [puzzleIndex, setPuzzleIndex] = useState(0);
@@ -270,7 +378,8 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
   const allRevealed = solved || openTiles.length >= PIXEL_TILE_COUNT;
 
   const peekTile = (index: number) => {
-    if (solved || openTiles.includes(index) || openTiles.length >= peekBudget) return;
+    if (solved || openTiles.includes(index) || openTiles.length >= peekBudget)
+      return;
     setOpenTiles([...openTiles, index]);
   };
 
@@ -279,17 +388,34 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
     if (id === puzzle.correctId) {
       setSolved(true);
       onSolved();
-      confetti({ particleCount: 48, spread: 72, origin: { y: 0.7 }, colors: ["#8bf4ff", "#ffe78a", "#ff8ad8", "#76ffc8"] });
-      void speak("Brawo! Odblokowałeś sekretną ciekawostkę.", "puzzle-solved", { replace: true });
+      confetti({
+        particleCount: 48,
+        spread: 72,
+        origin: { y: 0.7 },
+        colors: ["#8bf4ff", "#ffe78a", "#ff8ad8", "#76ffc8"],
+      });
+      void speak("Brawo! Odblokowałeś sekretną ciekawostkę.", "puzzle-solved", {
+        replace: true,
+      });
       return;
     }
     setWrongTries([...wrongTries, id]);
-    void speak("Dobra próba. Odsłoń kolejne piksele i spróbuj jeszcze raz.", `puzzle-answer-${id}`, { replace: true });
+    void speak(
+      "Dobra próba. Odsłoń kolejne piksele i spróbuj jeszcze raz.",
+      `puzzle-answer-${id}`,
+      { replace: true },
+    );
   };
 
   const nextPuzzle = () => {
-    speech.enterStage(`corner-secret-${(puzzleIndex + 1) % pixelPuzzles.length}`);
-    void speak("Kolejna zagadka. Odsłoń piksele i spróbuj rozpoznać przedmiot.", "question", { replace: true });
+    speech.enterStage(
+      `corner-secret-${(puzzleIndex + 1) % pixelPuzzles.length}`,
+    );
+    void speak(
+      "Kolejna zagadka. Odsłoń piksele i spróbuj rozpoznać przedmiot.",
+      "question",
+      { replace: true },
+    );
     setPuzzleIndex((current) => (current + 1) % pixelPuzzles.length);
     setOpenTiles([]);
     setWrongTries([]);
@@ -297,11 +423,23 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
   };
 
   return (
-    <section className="fact-card secret-fact-card" aria-labelledby="secret-fact-title">
+    <section
+      className="fact-card secret-fact-card"
+      aria-labelledby="secret-fact-title"
+    >
       <div className="playground-heading">
-        <span aria-hidden="true">🔐</span><span>Sekretna ciekawostka</span>
-        <div className="fact-dots" aria-label={`Tajemnica ${puzzleIndex + 1} z ${pixelPuzzles.length}`}>
-          {pixelPuzzles.map((item, index) => <span key={item.correctId} className={index === puzzleIndex ? "is-active" : ""} />)}
+        <span aria-hidden="true">🔐</span>
+        <span>Sekretna ciekawostka</span>
+        <div
+          className="fact-dots"
+          aria-label={`Tajemnica ${puzzleIndex + 1} z ${pixelPuzzles.length}`}
+        >
+          {pixelPuzzles.map((item, index) => (
+            <span
+              key={item.correctId}
+              className={index === puzzleIndex ? "is-active" : ""}
+            />
+          ))}
         </div>
       </div>
       <h2 id="secret-fact-title">Odsłoń piksele i zgadnij!</h2>
@@ -315,8 +453,14 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
 
       <div className="pixel-board">
         <div className="pixel-scene">
-          <span className="pixel-art" aria-hidden="true">{puzzle.emoji}</span>
-          <div className="pixel-grid" role="group" aria-label="Siatka pikseli do odsłonięcia">
+          <span className="pixel-art" aria-hidden="true">
+            {puzzle.emoji}
+          </span>
+          <div
+            className="pixel-grid"
+            role="group"
+            aria-label="Siatka pikseli do odsłonięcia"
+          >
             {Array.from({ length: PIXEL_TILE_COUNT }, (_, index) => {
               const isOpen = allRevealed || openTiles.includes(index);
               return (
@@ -336,8 +480,13 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
         </div>
 
         {!solved && (
-          <div className="pixel-peeks" aria-label={`Podglądy: ${peeksLeft} z ${peekBudget}`}>
-            {Array.from({ length: peekBudget }, (_, index) => <span key={index} className={index < peeksLeft ? "is-lit" : ""} />)}
+          <div
+            className="pixel-peeks"
+            aria-label={`Podglądy: ${peeksLeft} z ${peekBudget}`}
+          >
+            {Array.from({ length: peekBudget }, (_, index) => (
+              <span key={index} className={index < peeksLeft ? "is-lit" : ""} />
+            ))}
           </div>
         )}
       </div>
@@ -366,7 +515,8 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
 
       {!solved && wrongTries.length > 0 && (
         <p className="warmup-feedback is-wrong" role="status">
-          Nie tym razem! Dostajesz jeszcze jeden podgląd — odsłoń piksel i spróbuj ponownie. 🔎
+          Nie tym razem! Dostajesz jeszcze jeden podgląd — odsłoń piksel i
+          spróbuj ponownie. 🔎
         </p>
       )}
 
@@ -377,11 +527,17 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
             <p className="reaction-reply">{puzzle.praise}</p>
           </div>
           <div className="fact-content">
-            <span className="fact-emoji" aria-hidden="true">{puzzle.secret.emoji}</span>
+            <span className="fact-emoji" aria-hidden="true">
+              {puzzle.secret.emoji}
+            </span>
             <h2>{puzzle.secret.title}</h2>
             <p>{puzzle.secret.text}</p>
           </div>
-          <button className="fact-next-button" type="button" onClick={nextPuzzle}>
+          <button
+            className="fact-next-button"
+            type="button"
+            onClick={nextPuzzle}
+          >
             Kolejna tajemnica <span aria-hidden="true">→</span>
           </button>
         </div>
@@ -404,7 +560,10 @@ export function ExplorerCorner() {
   const [badges, setBadges] = useState<CornerTab[]>([]);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const earnBadge = (tab: CornerTab) => setBadges((current) => (current.includes(tab) ? current : [...current, tab]));
+  const earnBadge = (tab: CornerTab) =>
+    setBadges((current) =>
+      current.includes(tab) ? current : [...current, tab],
+    );
   const selectTab = (tab: CornerTab) => {
     if (tab !== activeTab) {
       speech.enterStage(`corner-${tab}`);
@@ -414,8 +573,12 @@ export function ExplorerCorner() {
   };
 
   // Strzałki przełączają zakładki (wzorzec WAI-ARIA „tabs”).
-  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const delta = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+  const onTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const delta =
+      event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!delta) return;
     event.preventDefault();
     const nextIndex = (index + delta + cornerTabs.length) % cornerTabs.length;
@@ -435,11 +598,17 @@ export function ExplorerCorner() {
   return (
     <section className="explorer-corner" aria-label="Kącik małego odkrywcy">
       <div className="corner-header">
-        <div className="corner-tabs" role="tablist" aria-label="Zabawy przed misją">
+        <div
+          className="corner-tabs"
+          role="tablist"
+          aria-label="Zabawy przed misją"
+        >
           {cornerTabs.map((tab, index) => (
             <button
               key={tab.id}
-              ref={(element) => { tabRefs.current[index] = element; }}
+              ref={(element) => {
+                tabRefs.current[index] = element;
+              }}
               id={`corner-tab-${tab.id}`}
               type="button"
               role="tab"
@@ -450,13 +619,21 @@ export function ExplorerCorner() {
               onClick={() => selectTab(tab.id)}
               onKeyDown={(event) => onTabKeyDown(event, index)}
             >
-              <span className="corner-tab-emoji" aria-hidden="true">{tab.emoji}</span>
+              <span className="corner-tab-emoji" aria-hidden="true">
+                {tab.emoji}
+              </span>
               <span>{tab.label}</span>
-              {badges.includes(tab.id) && <span className="corner-tab-badge" aria-label="ukończone">★</span>}
+              {badges.includes(tab.id) && (
+                <span className="corner-tab-badge" aria-label="ukończone">
+                  ★
+                </span>
+              )}
             </button>
           ))}
         </div>
-        <p className="corner-badges" aria-live="polite">Odznaki: <strong>{gameBadges}/3</strong> {"⭐".repeat(gameBadges)}</p>
+        <p className="corner-badges" aria-live="polite">
+          Odznaki: <strong>{gameBadges}/3</strong> {"⭐".repeat(gameBadges)}
+        </p>
       </div>
       {/* Wszystkie panele leżą w jednej komórce siatki: wysokość nie skacze
           przy przełączaniu, a stan gier zostaje zachowany. */}

@@ -378,6 +378,7 @@ export default function Scanner() {
   const resultRef = useRef<ScanResult | null>(null);
   const capturePhotoRef = useRef<(isAuto?: boolean) => string | null>(() => null);
   const handleScanRef = useRef<(imageDataRaw?: string) => Promise<void> | void>(() => undefined);
+  const resetScannerFlowRef = useRef<() => void>(() => {});
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -628,7 +629,7 @@ export default function Scanner() {
     fetchServerStatus();
   }, []);
 
-  // Countdown timer for card result
+  // Countdown timer for card result - automatically resets to initial start screen when finished
   useEffect(() => {
     if (processStage === "card_result") {
       const totalSeconds = Math.floor(scanStageDurationsMs.cardReveal / 1000);
@@ -639,6 +640,7 @@ export default function Scanner() {
         setCardCountdown(prev => {
           if (prev === null || prev <= 1) {
             clearInterval(interval);
+            resetScannerFlowRef.current();
             return null;
           }
           return prev - 1;
@@ -782,45 +784,22 @@ export default function Scanner() {
     setStageDetail(stageMessages.waiting);
   };
 
-  const reattachCamera = useCallback(async () => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    let stream = streamRef.current;
-    const trackDead = stream?.getVideoTracks().some((t) => t.readyState === "ended");
-
-    if (!stream || trackDead) {
-      try {
-        if (stream) stream.getTracks().forEach((t) => t.stop());
-        stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        streamRef.current = stream;
-      } catch (error) {
-        console.error("Nie udało się wznowić kamery:", error);
-        return;
-      }
-    }
-
-    video.srcObject = stream;
-    try {
-      await video.play();
-      if (!isScanningRef.current && !capturedImageRef.current) void speak(ttsLines.waiting!, "camera-ready");
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
   const resetScannerFlow = useCallback(() => {
     resetEducationState();
-    speech.enterStage("camera");
-    void speak("Nowa misja! Przygotuj kolejny przedmiot do skanowania.", "mission-start", { immediate: true });
+    speech.enterStage("idle");
     setLeaderboardPosition(null);
     setCardCountdown(null);
     setCapturedImage(null);
     setResult(null);
     setImageMetrics({ scaleX: 1, scaleY: 1, offsetX: 0, offsetY: 0 });
-    setProcessStage("waiting");
-    setStageDetail("Połóż kolejny skarb w okienku! 🧭");
-    setHasStarted(true);
+    setProcessStage("idle");
+    setStageDetail(stageMessages.idle);
+    setHasStarted(false);
+
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
 
     capturedImageRef.current = null;
     resultRef.current = null;
@@ -829,11 +808,10 @@ export default function Scanner() {
     previousFrameRef.current = null;
     isPausedRef.current = false;
     isScanningRef.current = false;
-
-    requestAnimationFrame(() => {
-      void reattachCamera();
-    });
-  }, [reattachCamera, resetEducationState]);
+  }, [resetEducationState]);
+  useEffect(() => {
+    resetScannerFlowRef.current = resetScannerFlow;
+  }, [resetScannerFlow]);
 
   const capturePhoto = useCallback((isAuto: boolean = false): string | null => {
     if (isScanningRef.current) return null;
