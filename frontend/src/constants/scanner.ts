@@ -38,15 +38,15 @@ export const stageSubtitle: Partial<Record<ScanStage, string>> = {
 
 export const ttsLines: Partial<Record<ScanStage, string>> = {
   idle: "Witaj, młody odkrywco! Przygotuj się na naukową misję ze sztuczną inteligencją.",
-  waiting: "Umieść przedmiot w polu kamery. Kiedy będziesz gotowy, zrób zdjęcie lub poczekaj bez ruchu.",
+  waiting: "",
   object_detected: "Przytrzymaj przedmiot nieruchomo. Za chwilę zrobię zdjęcie.",
-  prediction: "Zdjęcie gotowe! Jak myślisz, co zobaczy model? Wybierz lub wpisz swój typ.",
+  prediction: "Zdjęcie gotowe! Jak myślisz, co zobaczy nasz skaner? Wybierz lub wpisz swój typ.",
   scanning: "Ciekawy typ. Sprawdźmy teraz odpowiedź sztucznej inteligencji. Rozpoczynam analizę zdjęcia.",
   yolo_result: "Mam wynik detekcji! Sprawdźmy wspólnie, jak model zinterpretował ten kształt i czy mógł się pomylić.",
-  heatmap_quiz: "A teraz zagadka. Co pokażą kolory na mapie aktywacji sieci?",
-  gradcam_result: "Czas sprawdzić mapę aktywacji. Kolory wyróżniają silniejsze aktywacje sieci. Przesuń suwak do obu końców i porównaj obrazy.",
+  heatmap_quiz: "A teraz zagadka. Co pokażą kolory na tak zwanej mapie ciepła?",
+  gradcam_result: "Kolory wyróżniają najważniejsze miejsca na zdjęciu. Przesuń suwak do obu końców i porównaj obrazy.",
   activation_grid: "Informacja przechodzi przez kolejne warstwy sieci neuronowej. Obserwuj przepływ sygnału od pikseli do rozpoznania.",
-  gemini_result: "Czas na podsumowanie. Zobaczmy, jak model językowy opisze Twoje znalezisko w Karcie Odkrywcy.",
+  gemini_result: "",
   card_result: "Karta Odkrywcy jest gotowa! Obejrzyj podsumowanie i wpisz pseudonim odkrywcy do rankingu.",
   error: "Ups, analiza się nie powiodła. Spróbujmy wykonać skanowanie jeszcze raz.",
 };

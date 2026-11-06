@@ -3,6 +3,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { scienceFacts } from "../constants/scanner";
 import type { ScanStage } from "../types/scanner";
 import { speak, speech } from "../utils/tts";
+import { playError, playMagic, playPop, playSuccess } from "../utils/sfx";
 import Mascot, { type MascotMood } from "./Mascot";
 import { ScienceIllustration } from "./ScienceIllustration";
 
@@ -265,6 +266,11 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
   const choose = (id: string) => {
     if (answer) return;
     setAnswer(id);
+    if (id === item.correctId) {
+      playSuccess();
+    } else {
+      playError();
+    }
     void speak(
       id === item.correctId
         ? "Brawo! Świetna odpowiedź."
@@ -380,12 +386,14 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
   const peekTile = (index: number) => {
     if (solved || openTiles.includes(index) || openTiles.length >= peekBudget)
       return;
+    playPop();
     setOpenTiles([...openTiles, index]);
   };
 
   const answerPuzzle = (id: string) => {
     if (solved || wrongTries.includes(id)) return;
     if (id === puzzle.correctId) {
+      playSuccess();
       setSolved(true);
       onSolved();
       confetti({
@@ -399,6 +407,7 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
       });
       return;
     }
+    playError();
     setWrongTries([...wrongTries, id]);
     void speak(
       "Dobra próba. Odsłoń kolejne piksele i spróbuj jeszcze raz.",
@@ -560,10 +569,12 @@ export function ExplorerCorner() {
   const [badges, setBadges] = useState<CornerTab[]>([]);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const earnBadge = (tab: CornerTab) =>
+  const earnBadge = (tab: CornerTab) => {
+    playMagic();
     setBadges((current) =>
       current.includes(tab) ? current : [...current, tab],
     );
+  };
   const selectTab = (tab: CornerTab) => {
     if (tab !== activeTab) {
       speech.enterStage(`corner-${tab}`);

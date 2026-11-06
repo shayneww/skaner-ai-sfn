@@ -1,8 +1,14 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { useEffect } from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Scanner from './pages/Scanner';
 import Leaderboard from './pages/Leaderboard';
+import { initGlobalSfx } from './utils/sfx';
 
 export default function App() {
+  useEffect(() => {
+    return initGlobalSfx();
+  }, []);
+
   return (
     <BrowserRouter>
       <Routes>

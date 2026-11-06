@@ -58,7 +58,7 @@ test("Start mission requests Supertonic synchronously in the click and rerenders
   assert.equal(lines.length, 1);
 });
 
-test("ready camera speaks preparation and photo instructions without waiting for narration", async () => {
+test("ready camera does not repeat instructions already given by start mission", async () => {
   const { speech, lines } = audioFixture();
   speech.enterStage("camera");
   const stream = { getTracks: () => [] };
@@ -71,8 +71,7 @@ test("ready camera speaks preparation and photo instructions without waiting for
   });
   await startCamera();
   await speech.whenIdle();
-  assert.match(lines[0], /Umieść przedmiot w polu kamery/);
-  assert.match(lines[0], /Kiedy będziesz gotowy, zrób zdjęcie/);
+  assert.equal(lines.length, 0);
 });
 
 test("camera movement keeps the starting audio alive while synthesis is still pending", async () => {
@@ -173,7 +172,7 @@ test("real narration effect runs once per stage, translates labels and never rev
     narrate({ ...context, processStage: stage });
     narrate({ ...context, processStage: stage });
     await speech.whenIdle();
-    const hasNarration = !["idle", "waiting", "object_detected"].includes(stage);
+    const hasNarration = !["idle", "waiting", "object_detected", "gemini_result"].includes(stage);
     assert.equal(lines.length, before + Number(hasNarration), stage);
     if (hasNarration) assert.equal(lines.at(-1).includes("telefon"), stage === "yolo_result");
   }
@@ -225,7 +224,7 @@ test("actual scan orchestration preserves stage order through ranking, reset and
   assert.deepEqual(stages, [...["waiting", "object_detected", ...expected], ...["waiting", "object_detected", ...expected]]);
   assert.deepEqual(requests, ["/api/detect?model_name=yolox_tiny", "/api/detect?model_name=yolox_tiny"]);
   assert.deepEqual(rankings, [120, 120]);
-  assert.equal(lines.length, 16);
+  assert.equal(lines.length, 14);
 });
 
 test("reset during an awaited transition prevents stale stage and ranking updates", async () => {

@@ -38,8 +38,11 @@ def generate_explanation_image(image_bytes, detections, model_name="yolov8"):
             from yolox_ai import activation_map
             grayscale_cam = activation_map(img)
         else:
-            input_tensor = torch.from_numpy(img_float).permute(2, 0, 1).unsqueeze(0).to(device)
-            grayscale_cam = cam(input_tensor=input_tensor)[0, :]
+            h, w = img_float.shape[:2]
+            img_resized = cv2.resize(img_float, (640, 640))
+            input_tensor = torch.from_numpy(img_resized).permute(2, 0, 1).unsqueeze(0).to(device)
+            grayscale_cam_640 = cam(input_tensor=input_tensor)[0, :]
+            grayscale_cam = cv2.resize(grayscale_cam_640, (w, h))
         cam_image = show_cam_on_image(img_float, grayscale_cam, use_rgb=True)
         res_img = cv2.cvtColor(cam_image, cv2.COLOR_RGB2BGR)
         

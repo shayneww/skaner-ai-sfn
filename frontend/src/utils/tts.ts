@@ -14,6 +14,10 @@ export class SpeechQueue {
 
   private createAudio: (url: string) => HTMLAudioElement;
 
+  get isSpeaking(): boolean {
+    return this.active !== null;
+  }
+
   constructor(createAudio = (url: string) => new Audio(url), pauseMs = 650) {
     this.createAudio = createAudio;
     this.pauseMs = pauseMs;

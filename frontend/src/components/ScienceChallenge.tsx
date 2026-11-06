@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScanResult, ScanStage } from "../types/scanner";
 import { translateDetectionLabel } from "../utils/scanner";
 import { speak } from "../utils/tts";
+import { playError, playSuccess } from "../utils/sfx";
 import Mascot from "./Mascot";
 
 export type ChallengeStage = Extract<ScanStage, "scanning" | "activation_grid" | "yolo_result" | "gradcam_result" | "gemini_result">;
@@ -79,14 +80,25 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
     headingRef.current?.focus({ preventScroll: true });
   }, [instruction]);
 
+  const finish = useCallback((awardBonus: boolean) => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    onComplete(awardBonus);
+  }, [onComplete]);
+
   useEffect(() => {
     if (solved) {
+      if (correct) {
+        playSuccess();
+      } else {
+        playError();
+      }
       const feedback = correct
         ? stage === "activation_grid" ? "Brawo! Przeszedłeś przez kolejne etapy przetwarzania informacji." : "Brawo! Świetna odpowiedź."
         : "Dobra próba. Sprawdź podpowiedź i spróbuj ponownie.";
       void speak(feedback, `lesson-answer-${stage}-${attemptRef.current}-${answer}-${activatedLayers}`, { replace: true });
     }
-  }, [solved, correct, challenge.explanation, challenge.hint, stage, answer, activatedLayers]);
+  }, [solved, correct, challenge.explanation, challenge.hint, stage, answer, activatedLayers, finish]);
 
   const showHint = () => {
     setHint(challenge.hint);
@@ -107,11 +119,6 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
     if (value >= 90) setSeenMap(true);
   };
 
-  const finish = (awardBonus: boolean) => {
-    if (completedRef.current) return;
-    completedRef.current = true;
-    onComplete(awardBonus);
-  };
 
   return (
     <section className={`science-playground is-${stage}`} aria-labelledby={`challenge-${stage}`}>
@@ -242,13 +249,13 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
             <div className="challenge-comparison">
               <div className="comparison-images">
                 <img src={imageUrl} alt="Oryginalne zdjęcie twojego przedmiotu" />
-                <img className="comparison-map" src={scanResult.explanation_image} alt="Mapa aktywacji dla tego samego zdjęcia" style={{ opacity: mapOpacity / 100 }} />
-                <span className="comparison-caption" aria-hidden="true">{mapOpacity < 50 ? "Twoje zdjęcie" : "Mapa aktywacji"}</span>
+                <img className="comparison-map" src={scanResult.explanation_image} alt="Mapa ciepła dla tego samego zdjęcia" style={{ opacity: mapOpacity / 100 }} />
+                <span className="comparison-caption" aria-hidden="true">{mapOpacity < 50 ? "Twoje zdjęcie" : "Mapa ciepła"}</span>
               </div>
               <div className="comparison-controls">
                 <button type="button" aria-pressed={mapOpacity === 0} onClick={() => compareLayers(0)}>📷 Zdjęcie {seenPhoto ? "✓" : ""}</button>
-                <label htmlFor="activation-opacity" className="challenge-sr-only">Widoczność mapy aktywacji w procentach</label>
-                <input id="activation-opacity" type="range" min="0" max="100" value={mapOpacity} onChange={event => compareLayers(Number(event.target.value))} aria-valuetext={`${mapOpacity}% mapy aktywacji`} />
+                <label htmlFor="activation-opacity" className="challenge-sr-only">Widoczność mapy ciepła w procentach</label>
+                <input id="activation-opacity" type="range" min="0" max="100" value={mapOpacity} onChange={event => compareLayers(Number(event.target.value))} aria-valuetext={`${mapOpacity}% mapy ciepła`} />
                 <button type="button" aria-pressed={mapOpacity === 100} onClick={() => compareLayers(100)}>🌈 Mapa {seenMap ? "✓" : ""}</button>
               </div>
             </div>

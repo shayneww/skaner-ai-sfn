@@ -1,3 +1,5 @@
+import socket
+from urllib.parse import urlparse
 import json
 import base64
 import os
@@ -8,6 +10,17 @@ OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
 #OLLAMA_MODEL = "qwen3:4b"
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma3:4b")
 
+
+
+def is_ollama_reachable(url: str = OLLAMA_URL, timeout: float = 0.25) -> bool:
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or "127.0.0.1"
+        port = parsed.port or 11434
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except Exception:
+        return False
 
 def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_guess: str = None):
     """
@@ -20,6 +33,8 @@ def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_gu
         -> lokalny model generuje kartę butelki
     """
 
+    if not is_ollama_reachable():
+        raise ConnectionError(f"Ollama pod adresem {OLLAMA_URL} jest niedostępna.")
     if not label or not label.strip():
         raise ValueError("Nie przekazano etykiety obiektu z YOLO.")
 
@@ -171,7 +186,7 @@ Zwróć DOKŁADNIE taki format:
                 "temperature": 0.2
             }
         },
-        timeout=120
+        timeout=(0.5, 30)
     )
 
     response.raise_for_status()
@@ -235,3 +250,103 @@ Zwróć DOKŁADNIE taki format:
     card["xp"] = xp
 
     return card
+
+def identify_unknown_object_ollama(image_bytes: bytes, user_guess: str = None) -> dict:
+    """
+    Wysyła załączone zdjęcie do modelu wizyjnego w Ollama (np. gemma3:4b),
+    gdy model YOLO nie wykrył obiektu (0% pewności lub 'Nieznany artefakt').
+    Model odpowiada w dokładnie jednym zdaniu po polsku bez kosmicznego języka.
+    """
+    if not is_ollama_reachable():
+        raise ConnectionError(f"Ollama pod adresem {OLLAMA_URL} jest niedostępna.")
+    if not image_bytes:
+        raise ValueError("Brak bajtów obrazu do analizy przez Ollama.")
+
+    image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+
+    prompt = f"""Przeanalizuj załączone zdjęcie ze skanera laboratoryjnego.
+Algorytm detekcji nie rozpoznał tego przedmiotu lub nie miał pewności (0% / Nieznany artefakt).
+Twoim zadaniem jest ocenić, jaki konkretny przedmiot codziennego użytku znajduje się na zdjęciu.
+
+WYMAGANIA:
+1. Odpowiedz w DOKŁADNIE JEDNYM zwięzłym zdaniu w języku polskim, stwierdzającym czym jest ten przedmiot (np. 'Na zdjęciu znajduje się skórzany portfel.' lub 'Zeskanowany przedmiot to metalowy klucz do drzwi.').
+2. BEZWZGLĘDNY ZAKAZ używania języka kosmicznego, fantastycznego, sci-fi, gier czy poetyckich metafor (żadnych słów typu 'artefakt', 'mistyczny', 'galaktyczny', 'energia', 'supermoc'). Odpowiedz w 100% rzeczowo i naturalnie.
+3. Podaj prostą, krótką nazwę tego przedmiotu po polsku (1-2 słowa, np. 'Portfel', 'Klucz', 'Okulary', 'Długopis').
+4. Przypuszczenie użytkownika to: '{user_guess or ""}'. Jeśli użytkownik odgadł ten przedmiot, przypisz 'bonus_xp': 100. Jeśli był blisko: 50. W przeciwnym razie: 0.
+
+Zwróć DOKŁADNIE taki format JSON:
+{{
+    "item": "Krótka nazwa przedmiotu",
+    "sentence": "Dokładnie jedno zdanie opisujące przedmiot bez kosmicznego języka.",
+    "bonus_xp": 0
+}}
+"""
+
+    messages = [{
+        "role": "user",
+        "content": prompt,
+        "images": [image_b64]
+    }]
+
+    response = requests.post(
+        OLLAMA_URL,
+        json={
+            "model": OLLAMA_MODEL,
+            "messages": messages,
+            "stream": False,
+            "format": "json",
+            "options": {
+                "temperature": 0.1,
+                "num_predict": 120
+            }
+        },
+        timeout=(0.5, 30)
+    )
+
+    response.raise_for_status()
+    data = response.json()
+    text = data.get("message", {}).get("content", "").strip()
+
+    if not text:
+        raise ValueError("Ollama zwróciła pustą odpowiedź podczas identyfikacji obrazu.")
+
+    text = text.replace("```json", "").replace("```", "").strip()
+
+    try:
+        parsed = json.loads(text)
+        item = str(parsed.get("item", "")).strip()
+        sentence = str(parsed.get("sentence", "")).strip()
+        bonus_xp = int(parsed.get("bonus_xp", 0))
+    except Exception:
+        sentence = text.split("\n")[0].strip()
+        item = (
+            sentence
+            .replace("Na zdjęciu znajduje się ", "")
+            .replace("Na zdjęciu jest ", "")
+            .replace("Zeskanowany przedmiot to ", "")
+            .strip()
+            .rstrip(".")
+        )
+        bonus_xp = 0
+
+    if sentence:
+        sentence_parts = [s.strip() for s in sentence.split(". ") if s.strip()]
+        if sentence_parts:
+            sentence = sentence_parts[0]
+            if not sentence.endswith("."):
+                sentence += "."
+
+    if not item or item.lower() in ("nieznany", "nieznany artefakt", "brak", "obiekt"):
+        item = "Zidentyfikowany przedmiot"
+
+    if user_guess and bonus_xp == 0:
+        ug = user_guess.strip().lower()
+        if ug and (ug in item.lower() or ug in sentence.lower()):
+            bonus_xp = 100
+
+    return {
+        "item": item,
+        "sentence": sentence,
+        "bonus_xp": bonus_xp
+    }
+

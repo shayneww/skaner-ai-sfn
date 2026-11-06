@@ -91,5 +91,41 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(yolox_ai.get_model().nb_classes, 80)
 
 
+    def test_unknown_yolo_detection_queries_ollama_vision_and_returns_one_sentence(self):
+        blank = cv2.imencode(".jpg", np.zeros((320, 320, 3), np.uint8))[1].tobytes()
+        ollama_reply = {
+            "item": "Klucz",
+            "sentence": "Na zdjęciu znajduje się metalowy klucz do drzwi.",
+            "bonus_xp": 50
+        }
+        with patch.object(main, "identify_unknown_object_ollama", return_value=ollama_reply) as mock_ollama:
+            response = TestClient(main.app).post("/api/detect?model_name=yolov8",
+                files={"file": ("capture.jpg", blank, "image/jpeg")}, data={"user_guess": "klucz"})
+            self.assertEqual(response.status_code, 200)
+            mock_ollama.assert_called_once_with(blank, "klucz")
+            body = response.json()
+            self.assertEqual(body["detections"][0]["label"], "Klucz")
+            self.assertEqual(body["detections"][0]["confidence"], 0.75)
+            self.assertEqual(body["artifact"]["name"], "Klucz")
+            self.assertEqual(body["artifact"]["description"], "Na zdjęciu znajduje się metalowy klucz do drzwi.")
+            self.assertEqual(body["artifact"]["bonus_xp"], 50)
+
+    def test_unknown_yolo_detection_falls_back_to_gemini_vision_if_ollama_fails(self):
+        blank = cv2.imencode(".jpg", np.zeros((320, 320, 3), np.uint8))[1].tobytes()
+        gemini_reply = {
+            "item": "Portfel",
+            "sentence": "Zeskanowany obiekt to skórzany portfel.",
+            "bonus_xp": 0
+        }
+        with patch.object(main, "identify_unknown_object_ollama", side_effect=RuntimeError("Ollama offline")), \
+             patch.object(main, "identify_unknown_object_gemini", return_value=gemini_reply) as mock_gemini:
+            response = TestClient(main.app).post("/api/detect?model_name=yolov8",
+                files={"file": ("capture.jpg", blank, "image/jpeg")})
+            self.assertEqual(response.status_code, 200)
+            mock_gemini.assert_called_once_with(blank, None)
+            body = response.json()
+            self.assertEqual(body["detections"][0]["label"], "Portfel")
+            self.assertEqual(body["artifact"]["description"], "Zeskanowany obiekt to skórzany portfel.")
+
 if __name__ == "__main__":
     unittest.main()

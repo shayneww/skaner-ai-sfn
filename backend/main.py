@@ -8,10 +8,10 @@ from pathlib import Path
 from tts_ai import synthesize_speech
 
 from yolo_ai import detect_objects_from_bytes
-from gemini_ai import generate_artifact_card
+from gemini_ai import generate_artifact_card, identify_unknown_object_gemini
 
 ###########################################
-from ollama_ai import generate_artifact_card_ollama
+from ollama_ai import generate_artifact_card_ollama, identify_unknown_object_ollama
 
 from gradcam_ai import generate_explanation_image
 from database import init_db, load_db, add_entry, LeaderboardEntry, IMG_DIR
@@ -59,47 +59,102 @@ async def detect(
     artifact = None
     explanation_image = None
 
-    first_label = detections[0]["label"] if detections else "Nieznany artefakt"
-    print(f"[YOLO] Wykryty obiekt: {first_label}")
+    is_unknown = (
+        not detections
+        or detections[0].get("label") == "Nieznany artefakt"
+        or detections[0].get("confidence", 0) == 0
+    )
 
-    # 1. Najpierw próbujemy wygenerować kartę przez Gemini
-    try:
-        print(f"[LLM] Próba Gemini dla obiektu: {first_label}")
+    ollama_offline = False
 
-        artifact = generate_artifact_card(first_label, user_guess)
-
-        if not artifact or "error" in artifact or "name" not in artifact:
-            raise ValueError("Gemini zwróciło niepełną lub błędną odpowiedź")
-
-        print("[LLM] Karta wygenerowana przez Gemini")
-
-    except Exception as gemini_error:
-        print(f"[LLM] Gemini niedostępne: {gemini_error}")
-        print("[LLM] Przełączam na Ollama + model lokalny...")
-
-        # 2. Jeśli Gemini nie działa, używamy lokalnego Qwena
+    if is_unknown:
+        print("[YOLO] Brak pewnej detekcji (0% / Nieznany artefakt). Pytam model wizyjny o opinię na podstawie zdjęcia...")
+        opinion_result = None
+        # 1. Najpierw Ollama (lokalny model wizyjny z załączonym zdjęciem)
         try:
-            artifact = generate_artifact_card_ollama(first_label, image_bytes, user_guess)
+            print("[LLM Vision] Próba identyfikacji przez Ollama...")
+            opinion_result = identify_unknown_object_ollama(image_bytes, user_guess)
+            print("[LLM Vision] Sukces identyfikacji przez Ollama")
+        except Exception as ollama_err:
+            ollama_offline = True
+            print(f"[LLM Vision] Ollama niedostępna lub błąd: {ollama_err}")
+            # 2. Fallback na Gemini Vision jeśli dostępne
+            try:
+                print("[LLM Vision] Próba identyfikacji przez Gemini...")
+                opinion_result = identify_unknown_object_gemini(image_bytes, user_guess)
+                print("[LLM Vision] Sukces identyfikacji przez Gemini")
+            except Exception as gemini_err:
+                print(f"[LLM Vision] Gemini również niedostępne: {gemini_err}")
 
-            if (not artifact or "name" not in artifact):
-                raise ValueError("Ollama zwróciła niepełną odpowiedź")
+        if opinion_result and opinion_result.get("sentence"):
+            item_label = opinion_result.get("item") or "Zidentyfikowany przedmiot"
+            sentence = opinion_result["sentence"]
+            bonus_xp = opinion_result.get("bonus_xp", 0)
 
-            print("[LLM] Karta wygenerowana przez Ollama + model lokalny")
+            # Podmień detekcję, aby UI (radar, lista detekcji, synteza mowy) wskazywały rozpoznany przedmiot
+            detections = [{
+                "model": "ollama_vision",
+                "label": item_label,
+                "confidence": 0.75,
+                "x1": 0,
+                "y1": 0,
+                "x2": 0,
+                "y2": 0
+            }]
 
-        except Exception as ollama_error:
-            print(f"[LLM] Ollama również niedostępna: {ollama_error}")
-
-            # 3. Ostateczny fallback, jeśli oba LLM-y zawiodą
             artifact = {
-                "name": (f"Tajemniczy artefakt kategorii {first_label}"),
-                "rarity": "Nieznany",
-                "power": (f"Rozpoznanie obiektu typu {first_label}"),
-                "xp": 10,
-                "description": (
-                    f"System rozpoznał obiekt jako {first_label}. "
-                    "Karta została utworzona na podstawie wyniku YOLO."
-                )
+                "name": item_label.capitalize(),
+                "rarity": "Pospolity",
+                "power": "Przedmiot codziennego użytku zidentyfikowany przez model wizyjny.",
+                "xp": 100,
+                "bonus_xp": bonus_xp,
+                "description": sentence
             }
+            print(f"[Vision Fallback] Zidentyfikowano obiekt: {item_label} -> {sentence}")
+
+    first_label = detections[0]["label"] if detections else "Nieznany artefakt"
+    print(f"[Model] Główny obiekt: {first_label}")
+
+    if artifact is None:
+        # 1. Najpierw próbujemy wygenerować kartę przez Gemini
+        try:
+            print(f"[LLM] Próba Gemini dla obiektu: {first_label}")
+
+            artifact = generate_artifact_card(first_label, user_guess)
+
+            if not artifact or "error" in artifact or "name" not in artifact:
+                raise ValueError("Gemini zwróciło niepełną lub błędną odpowiedź")
+
+            print("[LLM] Karta wygenerowana przez Gemini")
+
+        except Exception as gemini_error:
+            print(f"[LLM] Gemini niedostępne: {gemini_error}")
+            if not ollama_offline:
+                print("[LLM] Przełączam na Ollama + model lokalny...")
+                # 2. Jeśli Gemini nie działa, używamy lokalnego modelu Ollama
+                try:
+                    artifact = generate_artifact_card_ollama(first_label, image_bytes, user_guess)
+
+                    if (not artifact or "name" not in artifact):
+                        raise ValueError("Ollama zwróciła niepełną odpowiedź")
+
+                    print("[LLM] Karta wygenerowana przez Ollama + model lokalny")
+
+                except Exception as ollama_error:
+                    print(f"[LLM] Ollama również niedostępna: {ollama_error}")
+
+            if artifact is None:
+                # 3. Ostateczny fallback, jeśli oba LLM-y zawiodą
+                artifact = {
+                    "name": (f"Tajemniczy artefakt kategorii {first_label}"),
+                    "rarity": "Nieznany",
+                    "power": (f"Rozpoznanie obiektu typu {first_label}"),
+                    "xp": 10,
+                    "description": (
+                        f"System rozpoznał obiekt jako {first_label}. "
+                        "Karta została utworzona na podstawie wyniku YOLO."
+                    )
+                }
 
     explanation_image = generate_explanation_image(
         image_bytes,
