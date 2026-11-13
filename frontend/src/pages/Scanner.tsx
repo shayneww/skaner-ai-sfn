@@ -6,7 +6,9 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
+  type MouseEvent,
 } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import usLogo from "../assets/uniwersytet-slaski_logo_na_osi_biale.svg";
 
 import type {
@@ -819,9 +821,7 @@ export default function Scanner() {
       clearHeatmapQuizTimeout();
       const generation = flowGenerationRef.current;
       void speak(
-        isCorrect
-          ? "Świetna odpowiedź."
-          : "Dobra próba. Zobaczmy, co pokazuje mapa.",
+        isCorrect ? "Świetna odpowiedź." : "Dobra próba.",
         "heatmap-answer",
         { replace: true },
       );
@@ -866,6 +866,11 @@ export default function Scanner() {
             (await leaderboardResponse.json()) as LeaderboardAddResponse;
           if (generation !== flowGenerationRef.current) return;
           leaderboardSubmittedRef.current = true;
+          const savedEntryId =
+            leaderboardData.entry_id ?? leaderboardData.entry?.id ?? null;
+          if (savedEntryId != null && typeof sessionStorage !== "undefined") {
+            sessionStorage.setItem("highlightedEntryId", String(savedEntryId));
+          }
           setLeaderboardPosition(getLeaderboardPosition(leaderboardData));
         }
       } catch (dbError) {
@@ -990,6 +995,9 @@ export default function Scanner() {
   );
   useEffect(() => {
     hasStartedRef.current = hasStarted;
+    if (!hasStarted && typeof sessionStorage !== "undefined") {
+      sessionStorage.removeItem("highlightedEntryId");
+    }
   }, [hasStarted]);
   useEffect(() => {
     capturedImageRef.current = capturedImage;
@@ -1081,6 +1089,9 @@ export default function Scanner() {
 
   const startMission = () => {
     globalThis.__sfx?.playMagic?.();
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.removeItem("highlightedEntryId");
+    }
     resetEducationState();
     speech.enterStage("camera");
     void speak(
@@ -1095,6 +1106,9 @@ export default function Scanner() {
 
   const resetScannerFlow = useCallback(() => {
     globalThis.__sfx?.playClick?.();
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.removeItem("highlightedEntryId");
+    }
     resetEducationState();
     speech.enterStage("idle");
     setLeaderboardPosition(null);
@@ -1433,9 +1447,26 @@ export default function Scanner() {
     ],
   );
 
+  const navigate = useNavigate();
+
   const submitToLeaderboard = async () => {
     if (!result?.artifact || !capturedImage) return;
     await submitLeaderboardEntry(result.artifact, capturedImage, author);
+  };
+
+  const handleCardRankingNavigation = async (
+    e: MouseEvent<HTMLAnchorElement>,
+  ) => {
+    if (
+      showCardResult &&
+      !leaderboardSubmittedRef.current &&
+      result?.artifact &&
+      capturedImage
+    ) {
+      e.preventDefault();
+      await submitLeaderboardEntry(result.artifact, capturedImage, author);
+      navigate("/leaderboard?from=scan");
+    }
   };
 
   const handleAuthorChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -1591,12 +1622,23 @@ export default function Scanner() {
       )}
 
       <header className="global-header">
-        <img
-          src={usLogo}
-          alt="Logo Uniwersytetu Śląskiego"
-          className="header-logo"
-        />
-        <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
+        <div className="global-header-brand">
+          <img
+            src={usLogo}
+            alt="Logo Uniwersytetu Śląskiego"
+            className="header-logo"
+          />
+          <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
+        </div>
+        {(!hasStarted || screenMode === "card") && (
+          <Link
+            to={showCardResult ? "/leaderboard?from=scan" : "/leaderboard"}
+            onClick={handleCardRankingNavigation}
+            className="header-nav-pill"
+          >
+            🏆 Ranking Odkrywców
+          </Link>
+        )}
       </header>
 
       {!hasStarted ? (
@@ -1633,6 +1675,12 @@ export default function Scanner() {
                 >
                   Start misji
                 </button>
+                <Link
+                  to="/leaderboard"
+                  className="leaderboard-cta-button giant-button"
+                >
+                  🏆 Zobacz Ranking
+                </Link>
                 <span className={`server-pill ${serverOk ? "" : "is-error"}`}>
                   {serverStatus}
                 </span>
@@ -2047,15 +2095,23 @@ export default function Scanner() {
                             "linear-gradient(90deg, #ffd700, #ff8c00)",
                         }}
                       >
-                        🚀 Potwierdź wpis do Dziennika
+                        🚀 Potwierdź wpis do Dziennika i wejdź do Rankingu
                       </button>
-                      <button
-                        onClick={resetScannerFlow}
-                        className="secondary-button"
-                        style={{ marginTop: "12px", width: "100%" }}
-                      >
-                        Pomiń i skanuj dalej
-                      </button>
+                      <div className="card-bottom-actions">
+                        <button
+                          onClick={resetScannerFlow}
+                          className="secondary-button"
+                        >
+                          Pomiń i skanuj dalej
+                        </button>
+                        <Link
+                          to="/leaderboard?from=scan"
+                          onClick={handleCardRankingNavigation}
+                          className="leaderboard-cta-button"
+                        >
+                          🏆 Zobacz Ranking
+                        </Link>
+                      </div>
                     </div>
                   ) : (
                     <div
@@ -2071,17 +2127,28 @@ export default function Scanner() {
                         <span>Bonus: +{bonusXp} XP</span>
                         <strong>Razem: +{cardTotalXp} XP</strong>
                       </div>
-                      <p style={{ fontSize: "1.2rem", marginBottom: "16px" }}>
+                      <p style={{ fontSize: "1.2rem", marginBottom: "8px" }}>
                         Wskakujesz na <strong>#{leaderboardPosition}</strong>{" "}
                         miejsce w rankingu kosmicznym!
                       </p>
-                      <button
-                        onClick={resetScannerFlow}
-                        className="primary-button giant-button"
-                        style={{ width: "100%" }}
-                      >
-                        Skanuj kolejny skarb!
-                      </button>
+                      <p className="ranking-next-prompt">
+                        🧭 Twoje zdjęcie i karta są już na tablicy rekordów! Co
+                        chcesz zrobić teraz?
+                      </p>
+                      <div className="ranking-complete-actions">
+                        <Link
+                          to="/leaderboard?from=scan"
+                          className="leaderboard-cta-button giant-button"
+                        >
+                          🏆 Zobacz swój skarb w Rankingu!
+                        </Link>
+                        <button
+                          onClick={resetScannerFlow}
+                          className="primary-button giant-button"
+                        >
+                          🚀 Skanuj kolejny skarb!
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -2109,13 +2176,23 @@ export default function Scanner() {
                     </p>
                   </div>
 
-                  <button
-                    onClick={resetScannerFlow}
-                    className="primary-button giant-button"
-                    style={{ marginTop: "24px", width: "100%" }}
+                  <div
+                    className="ranking-complete-actions"
+                    style={{ marginTop: "24px" }}
                   >
-                    Spróbuj ponownie
-                  </button>
+                    <button
+                      onClick={resetScannerFlow}
+                      className="primary-button giant-button"
+                    >
+                      Spróbuj ponownie
+                    </button>
+                    <Link
+                      to="/leaderboard"
+                      className="leaderboard-cta-button giant-button"
+                    >
+                      🏆 Zobacz Ranking Odkrywców
+                    </Link>
+                  </div>
                 </article>
               )}
 

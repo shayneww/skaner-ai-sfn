@@ -39,10 +39,12 @@ export type ScanResult = {
 };
 
 export type LeaderboardAddResponse = {
+  entry_id?: number | string | null;
   position?: unknown;
   rank?: unknown;
   place?: unknown;
   entry?: {
+    id?: number | string | null;
     position?: unknown;
     rank?: unknown;
     place?: unknown;

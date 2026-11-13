@@ -1,6 +1,9 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import usLogo from "../assets/uniwersytet-slaski_logo_na_osi_biale.svg";
 import Mascot from "../components/Mascot";
-import { useEffect, useState } from "react";
-import usLogo from '../assets/uniwersytet-slaski_logo_na_osi_biale.svg';
+import { playMagic, playPop } from "../utils/sfx";
+import { speech } from "../utils/tts";
 
 type LeaderboardItem = {
   id: number | string;
@@ -32,9 +35,22 @@ const softenArtifactWords = (value?: string | number | null) =>
 
 export default function Ranking() {
   const [artifacts, setArtifacts] = useState<LeaderboardItem[]>([]);
-  const [selectedArtifact, setSelectedArtifact] = useState<LeaderboardItem | null>(null);
+  const [selectedArtifact, setSelectedArtifact] =
+    useState<LeaderboardItem | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const highlightedCardRef = useRef<HTMLButtonElement | null>(null);
+  const hasScrolledRef = useRef(false);
+
+  const isFromScan = searchParams.get("from") === "scan";
+  const [activeHighlightId] = useState<string | null>(() =>
+    isFromScan && typeof sessionStorage !== "undefined"
+      ? sessionStorage.getItem("highlightedEntryId")
+      : null,
+  );
 
   useEffect(() => {
+    speech.enterStage("leaderboard");
+
     const fetchRanking = async () => {
       try {
         const response = await fetch("/api/leaderboard");
@@ -47,7 +63,7 @@ export default function Ranking() {
       }
     };
 
-    fetchRanking();
+    void fetchRanking();
     const intervalId = setInterval(fetchRanking, 5000);
     return () => clearInterval(intervalId);
   }, []);
@@ -61,77 +77,159 @@ export default function Ranking() {
       document.body.style.overflow = "hidden";
       window.addEventListener("keydown", handleKeyDown);
     } else {
-      document.body.style.overflow = "auto";
+      document.body.style.overflow = "";
     }
 
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [selectedArtifact]);
 
   const getRarityBadge = (rarity: string) => {
     const r = rarity.toLowerCase();
-    if (r.includes("pospolity")) return "rarity-badge rarity-common";
+    if (r.includes("pospolity") || r.includes("zwykły"))
+      return "rarity-badge rarity-common";
     if (r.includes("rzadki")) return "rarity-badge rarity-rare";
     if (r.includes("epicki")) return "rarity-badge rarity-epic";
     if (r.includes("legendarny")) return "rarity-badge rarity-legendary";
     return "rarity-badge rarity-cosmic";
   };
 
-  const newestArtifactId = artifacts.length > 0 
-    ? [...artifacts].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0].id 
-    : null;
+  const sortedArtifacts = [...artifacts].sort(
+    (a, b) => Number(b.xp) - Number(a.xp),
+  );
+
+  const newestArtifactId =
+    artifacts.length > 0
+      ? [...artifacts].sort(
+          (a, b) =>
+            new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+        )[0].id
+      : null;
+
+  const userHighlightId =
+    activeHighlightId &&
+    artifacts.some((item) => String(item.id) === String(activeHighlightId))
+      ? activeHighlightId
+      : null;
+
+  useEffect(() => {
+    if (!userHighlightId || hasScrolledRef.current) return;
+    const timer = setTimeout(() => {
+      const cardEl = highlightedCardRef.current;
+      if (!cardEl) return;
+      hasScrolledRef.current = true;
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.removeItem("highlightedEntryId");
+      }
+      setSearchParams({}, { replace: true });
+      playMagic();
+      cardEl.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [userHighlightId, artifacts, setSearchParams]);
+
+  const openCard = (item: LeaderboardItem) => {
+    playPop();
+    setSelectedArtifact(item);
+  };
 
   return (
     <main className="leaderboard-shell">
       <div className="stars-layer" aria-hidden="true" />
-      
+
       <header className="global-header">
-        <img src={usLogo} alt="Logo Uniwersytetu Śląskiego" className="header-logo" />
-        <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
+        <div className="global-header-brand">
+          <img
+            src={usLogo}
+            alt="Logo Uniwersytetu Śląskiego"
+            className="header-logo"
+          />
+          <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
+        </div>
+        <Link to="/" className="header-nav-pill is-back">
+          🚀 Wróć do skanera
+        </Link>
       </header>
 
       <div className="leaderboard-content">
-        <section className="leaderboard-hero">
-          <div>
-            <h1>Top Odkrywcy</h1>
+        <section className="leaderboard-hero glass-panel">
+          <div className="leaderboard-hero-copy">
+            <h1>🏆 Ranking Odkrywców</h1>
             <p>
-              To tutaj trafiają najlepsze i najrzadsze okazy ze skanera. 
-              Rywalizuj z innymi i zajmij najwyższe miejsce na podium!
+              Tutaj trafiają wszystkie zeskanowane skarby i Karty Odkrywców!{" "}
+              <strong>Kliknij dowolną kartę poniżej</strong>, aby zobaczyć jej
+              zdjęcie oraz opis, albo wróć do skanera i zbadaj własny przedmiot!
             </p>
           </div>
 
-          <div className="discovery-counter" style={{ textAlign: 'right', background: 'rgba(4, 14, 46, 0.6)', padding: '16px 32px', borderRadius: '16px', border: '1px solid rgba(139, 244, 255, 0.2)' }}>
-            <h2 style={{ margin: '8px 0 0', fontSize: '2.5rem', color: 'var(--gold)' }}>{artifacts.length}</h2>
-            <small style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>Znalezisk online</small>
+          <div className="leaderboard-hero-actions">
+            <div className="discovery-counter">
+              <strong>{artifacts.length}</strong>
+              <small>Odkrytych skarbów</small>
+            </div>
+            <Link to="/" className="primary-button giant-button">
+              🚀 Skanuj nowy przedmiot!
+            </Link>
           </div>
         </section>
 
         {artifacts.length === 0 ? (
-          <div className="empty-orbit">
+          <div className="empty-orbit glass-panel">
             <Mascot variant="ranking" mood="welcome" />
-            <h2>Brak kosmicznych znalezisk</h2>
-            <p>Gdy skaner odkryje pierwszy skarb, ranking rozbłyśnie tutaj.</p>
+            <h2>Tablica rekordów czeka na pierwszego odkrywcę!</h2>
+            <p>
+              Jeszcze nikt nie zapisał swojego znaleziska. Wróć do skanera,
+              połóż ciekawy przedmiot pod kamerą i zajmij pierwsze miejsce na
+              podium!
+            </p>
+            <Link
+              to="/"
+              className="primary-button giant-button"
+              style={{ marginTop: "12px" }}
+            >
+              🚀 Rozpocznij pierwsze skanowanie!
+            </Link>
           </div>
         ) : (
           <section className="leaderboard-grid" aria-label="Ranking Odkrywców">
+            <div className="leaderboard-section-header">
+              <h2>👑 Podium Najlepszych Odkrywców</h2>
+              <p>
+                Trzy najwyżej punktowane odkrycia. Dotknij karty, aby przeczytać
+                jej historię!
+              </p>
+            </div>
+
             <div className="leaderboard-podium">
-              {[...artifacts]
-                .sort((a, b) => b.xp - a.xp)
-                .slice(0, 3)
-                .map((item, index) => (
+              {sortedArtifacts.slice(0, 3).map((item, index) => {
+                const isUserHighlight =
+                  userHighlightId != null &&
+                  String(item.id) === String(userHighlightId);
+                return (
                   <button
                     type="button"
                     key={item.id}
-                    onClick={() => setSelectedArtifact(item)}
-                    className={`leaderboard-card rank-${index + 1}`}
+                    ref={isUserHighlight ? highlightedCardRef : undefined}
+                    onClick={() => openCard(item)}
+                    className={`leaderboard-card rank-${index + 1} ${item.id === newestArtifactId ? "is-newest-card" : ""} ${isUserHighlight ? "is-user-highlight" : ""}`}
                   >
+                    {isUserHighlight && (
+                      <div className="user-highlight-banner">
+                        🎯 Twój zeskanowany skarb!
+                      </div>
+                    )}
                     <div className="leaderboard-rank">
                       <span>
                         {index === 0 && "👑 "}
                         {index === 1 && "🥈 "}
-                        {index === 2 && "🥉 "}
-                        #{index + 1}
+                        {index === 2 && "🥉 "}#{index + 1}
                       </span>
-                      {item.id === newestArtifactId && <strong>Nowe</strong>}
+                      {item.id === newestArtifactId && <strong>🌟 Nowe!</strong>}
                     </div>
 
                     <div className="leaderboard-image">
@@ -148,9 +246,14 @@ export default function Ranking() {
                     <div className="leaderboard-info">
                       <h3>{softenArtifactWords(item.artifact_name)}</h3>
                       <p>
-                        Odkrywca: <strong>{softenArtifactWords(item.author || "Anonim")}</strong>
+                        Odkrywca:{" "}
+                        <strong>
+                          {softenArtifactWords(item.author || "Anonim")}
+                        </strong>
                       </p>
-                      <small>{new Date(item.timestamp).toLocaleString("pl-PL")}</small>
+                      <small>
+                        {new Date(item.timestamp).toLocaleString("pl-PL")}
+                      </small>
                     </div>
 
                     <div className="leaderboard-score">
@@ -158,27 +261,50 @@ export default function Ranking() {
                         {softenArtifactWords(item.rarity)}
                       </span>
                       <strong>+{item.xp} XP</strong>
+                      <span className="leaderboard-card-hint">
+                        🔍 Kliknij, aby otworzyć kartę
+                      </span>
                     </div>
                   </button>
-                ))}
+                );
+              })}
             </div>
 
-            {artifacts.length > 3 && (
-              <div style={{ marginTop: '32px' }}>
+            {sortedArtifacts.length > 3 && (
+              <div className="leaderboard-gallery-section">
+                <div className="leaderboard-section-header">
+                  <h2>
+                    🌌 Galeria Wszystkich Znalezisk (
+                    {sortedArtifacts.length - 3})
+                  </h2>
+                  <p>
+                    Wszystkie przedmioty zbadane przez uczestników festiwalu:
+                  </p>
+                </div>
+
                 <div className="leaderboard-gallery">
-                  {[...artifacts]
-                    .sort((a, b) => b.xp - a.xp)
-                    .slice(3)
-                    .map((item, index) => (
+                  {sortedArtifacts.slice(3).map((item, index) => {
+                    const isUserHighlight =
+                      userHighlightId != null &&
+                      String(item.id) === String(userHighlightId);
+                    return (
                       <button
                         type="button"
                         key={item.id}
-                        onClick={() => setSelectedArtifact(item)}
-                        className={`leaderboard-card rank-${index + 4}`}
+                        ref={isUserHighlight ? highlightedCardRef : undefined}
+                        onClick={() => openCard(item)}
+                        className={`leaderboard-card rank-${index + 4} ${item.id === newestArtifactId ? "is-newest-card" : ""} ${isUserHighlight ? "is-user-highlight" : ""}`}
                       >
+                        {isUserHighlight && (
+                          <div className="user-highlight-banner">
+                            🎯 Twój zeskanowany skarb!
+                          </div>
+                        )}
                         <div className="leaderboard-rank">
                           <span>#{index + 4}</span>
-                          {item.id === newestArtifactId && <strong>Nowe</strong>}
+                          {item.id === newestArtifactId && (
+                            <strong>🌟 Nowe!</strong>
+                          )}
                         </div>
 
                         <div className="leaderboard-image">
@@ -195,9 +321,14 @@ export default function Ranking() {
                         <div className="leaderboard-info">
                           <h3>{softenArtifactWords(item.artifact_name)}</h3>
                           <p>
-                            Odkrywca: <strong>{softenArtifactWords(item.author || "Anonim")}</strong>
+                            Odkrywca:{" "}
+                            <strong>
+                              {softenArtifactWords(item.author || "Anonim")}
+                            </strong>
                           </p>
-                          <small>{new Date(item.timestamp).toLocaleString("pl-PL")}</small>
+                          <small>
+                            {new Date(item.timestamp).toLocaleString("pl-PL")}
+                          </small>
                         </div>
 
                         <div className="leaderboard-score">
@@ -205,12 +336,29 @@ export default function Ranking() {
                             {softenArtifactWords(item.rarity)}
                           </span>
                           <strong>+{item.xp} XP</strong>
+                          <span className="leaderboard-card-hint">
+                            🔍 Kliknij, aby otworzyć kartę
+                          </span>
                         </div>
                       </button>
-                    ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
+
+            <div className="leaderboard-bottom-cta glass-panel">
+              <div>
+                <h3>Chcesz zdobyć więcej punktów i trafić na podium?</h3>
+                <p>
+                  Wróć do skanera, wybierz nowy przedmiot i sprawdź, jak
+                  rozpozna go sztuczna inteligencja!
+                </p>
+              </div>
+              <Link to="/" className="primary-button giant-button">
+                🚀 Wróć do skanera i badaj dalej!
+              </Link>
+            </div>
           </section>
         )}
       </div>
@@ -231,7 +379,7 @@ export default function Ranking() {
               className="modal-close"
               aria-label="Zamknij kartę znaleziska"
             >
-              X
+              ✕
             </button>
 
             <div className="modal-image-panel">
@@ -254,7 +402,9 @@ export default function Ranking() {
               <div className="modal-details">
                 <div>
                   <h4>Odkrywca</h4>
-                  <p>{softenArtifactWords(selectedArtifact.author || "Anonim")}</p>
+                  <p>
+                    {softenArtifactWords(selectedArtifact.author || "Anonim")}
+                  </p>
                 </div>
 
                 <div>
@@ -276,6 +426,19 @@ export default function Ranking() {
                 </small>
                 <strong>+{selectedArtifact.xp} XP</strong>
               </footer>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  onClick={() => setSelectedArtifact(null)}
+                  className="secondary-button"
+                >
+                  Zamknij podgląd
+                </button>
+                <Link to="/" className="primary-button">
+                  🚀 Skanuj własny przedmiot
+                </Link>
+              </div>
             </div>
           </article>
         </div>

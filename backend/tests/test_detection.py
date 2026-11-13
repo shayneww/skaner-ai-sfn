@@ -1,6 +1,9 @@
 """Run in the built backend image: python -m unittest discover -s /tests -v."""
 import base64
+import os
+import tempfile
 import unittest
+import database
 from unittest.mock import patch
 
 import cv2
@@ -126,6 +129,26 @@ class DetectionTests(unittest.TestCase):
             body = response.json()
             self.assertEqual(body["detections"][0]["label"], "Portfel")
             self.assertEqual(body["artifact"]["description"], "Zeskanowany obiekt to skórzany portfel.")
+
+    def test_leaderboard_keeps_more_than_50_entries_without_limit(self):
+        raw_b64 = "data:image/jpeg;base64," + base64.b64encode(self.image_bytes).decode("ascii")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_file = os.path.join(tmpdir, "leaderboard.json")
+            img_dir = os.path.join(tmpdir, "images")
+            with patch.object(database, "DB_FILE", db_file), patch.object(database, "IMG_DIR", img_dir):
+                database.init_db()
+                for i in range(55):
+                    database.add_entry(database.LeaderboardEntry(
+                        artifact_name=f"Skarb {i + 1}",
+                        rarity="Pospolity",
+                        power="10",
+                        xp=100 + i,
+                        description="Opis testowy",
+                        author=f"Odkrywca {i + 1}",
+                        raw_image_base64=raw_b64,
+                    ))
+                loaded = database.load_db()
+                self.assertEqual(len(loaded["entries"]), 55)
 
 if __name__ == "__main__":
     unittest.main()

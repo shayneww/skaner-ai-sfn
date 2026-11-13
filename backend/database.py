@@ -12,7 +12,7 @@ IMG_DIR = os.path.join(DATA_DIR, "static", "images")
 class LeaderboardEntry(BaseModel):
     artifact_name: str
     rarity: str
-    power: str
+    power: str | int
     xp: str | int
     description: str
     author: str
@@ -30,7 +30,7 @@ def load_db():
             return {"entries": []}
         with open(DB_FILE, "r", encoding="utf-8") as file:
             return json.load(file)
-    except json.JSONDecodeError:
+    except (FileNotFoundError, json.JSONDecodeError):
         return {"entries": []}
     
 def save_db(data):
@@ -56,17 +56,13 @@ def add_entry(entry: LeaderboardEntry):
         "timestamp": datetime.now().isoformat(),
         "artifact_name": entry.artifact_name,
         "rarity": entry.rarity,
-        "power": entry.power,
-        "xp": entry.xp,
+        "power": str(entry.power),
+        "xp": int(entry.xp) if str(entry.xp).isdigit() else entry.xp,
         "description": entry.description,
         "author": entry.author,
         "image_url": f"/static/images/{image_filename}"
     }
     
     db["entries"].insert(0, new_entry)
-    
-    if len(db["entries"]) > 50:
-         db["entries"] = db["entries"][:50]
-         
     save_db(db)
     return new_entry
