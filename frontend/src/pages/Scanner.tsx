@@ -1814,13 +1814,6 @@ export default function Scanner() {
                         Uruchom Skaner AI
                       </button>
                     </div>
-                    <div className="analysis-logo-container">
-                      <img
-                        src={usLogo}
-                        alt="Uniwersytet Śląski"
-                        className="analysis-us-logo"
-                      />
-                    </div>
                   </div>
                 </div>
               )}
@@ -1976,13 +1969,6 @@ export default function Scanner() {
                     </div>
                   )}
 
-                  <div className="analysis-logo-container">
-                    <img
-                      src={usLogo}
-                      alt="Uniwersytet Śląski"
-                      className="analysis-us-logo"
-                    />
-                  </div>
                 </div>
               )}
 
