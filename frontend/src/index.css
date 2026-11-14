@@ -291,6 +291,10 @@ h3,
   text-shadow: 0 0 12px rgba(169, 200, 247, 0.3);
 }
 
+.cosmic-shell > .global-header {
+  z-index: 10000;
+}
+
 /* ── Start screen ── */
 
 .cosmic-stage {
@@ -1518,7 +1522,7 @@ h3,
 }
 
 .camera-feed.captured-feed {
-  object-fit: cover;
+  object-fit: contain;
   background: rgba(2, 8, 28, 0.95);
 }
 
@@ -1593,7 +1597,7 @@ h3,
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   opacity: 0.35;
   mix-blend-mode: screen;
 }
@@ -1643,6 +1647,7 @@ h3,
 }
 
 .feature-map-panel.is-in-panel {
+  flex-shrink: 0;
   margin-top: 24px;
   display: flex;
   flex-direction: column;
@@ -1653,6 +1658,28 @@ h3,
   padding: 16px;
   background: rgba(2, 6, 23, 0.6);
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* Keep the animated canvas mounted while its presentation page is inactive. */
+.feature-map-panel[hidden] {
+  display: none;
+}
+
+.presentation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.cosmic-shell :is(.challenge-help-controls button, .pixel-mode-controls button, .comparison-controls button, .comparison-controls input) {
+  min-height: 48px;
+}
+
+.cosmic-shell .challenge-help-controls button {
+  width: 48px;
+  height: 48px;
 }
 
 .feature-map-label {
@@ -1671,7 +1698,8 @@ h3,
   flex: 1;
   width: 100%;
   border-radius: 8px;
-  overflow: hidden;
+  min-height: 220px;
+  overflow: visible;
   background: rgba(139, 244, 255, 0.05);
 }
 
@@ -4010,4 +4038,61 @@ select:focus-visible {
   gap: 12px;
   margin-top: 16px;
   flex-wrap: wrap;
+}
+
+/* Height-aware spacing; keep the existing composition and element order. */
+@media (min-width: 1280px) and (min-height: 700px) {
+  html:has(.cosmic-shell), body:has(.cosmic-shell), #root:has(.cosmic-shell), .cosmic-shell { overflow: visible; }
+  .cosmic-shell .feature-map-matrix { grid-template-columns: repeat(8, minmax(3.5rem, 1fr)); grid-template-rows: repeat(6, minmax(2rem, 1fr)); }
+  .cosmic-shell > .global-header { padding-block: clamp(8px, 1.1vh, 14px); }
+  .cosmic-shell .mission-rail { margin-bottom: clamp(10px, 1.3vh, 20px); }
+  .cosmic-shell .mission-dot { padding-block: clamp(6px, .8vh, 10px); gap: clamp(3px, .4vh, 6px); }
+  .cosmic-shell .stage-panel { padding-top: clamp(38px, 4.4vh, 56px); padding-bottom: clamp(12px, 1.5vh, 24px); }
+  .cosmic-shell .stage-panel .cosmic-kicker { top: clamp(12px, 1.5vh, 20px); }
+  .cosmic-shell .stage-copy { margin-top: clamp(8px, 1.1vh, 16px); line-height: 1.4; }
+  .cosmic-shell .companion-tip { margin-top: clamp(8px, 1.1vh, 16px); }
+  .cosmic-shell .companion-tip > .mascot { height: clamp(100px, 13vh, 150px); width: clamp(64px, 8vh, 96px); }
+  .cosmic-shell .unified-tip { padding-block: clamp(10px, 1.3vh, 16px); }
+  .cosmic-shell .unified-tip-header { margin-bottom: clamp(6px, .8vh, 12px); }
+  .cosmic-shell .unified-tip-content { gap: clamp(6px, .8vh, 12px); }
+  .cosmic-shell .unified-tip-fact { padding-top: clamp(6px, .8vh, 12px); }
+  .cosmic-shell :is(.unified-tip-detail, .unified-tip-fact p) { line-height: 1.4; }
+  .cosmic-shell .stage-panel .science-illustration { margin-block: clamp(8px, 1.1vh, 16px); padding-block: clamp(6px, .8vh, 12px); }
+  .cosmic-shell :is(.analysis-stack, .scanner-controls) { margin-top: clamp(10px, 1.3vh, 18px); gap: clamp(8px, 1.1vh, 16px); }
+  .cosmic-shell :is(.primary-button, .secondary-button, .leaderboard-cta-button) { min-height: clamp(48px, 6vh, 68px); padding-block: clamp(10px, 1.3vh, 16px); }
+  .cosmic-shell :is(.prediction-chip, .nickname-chip, .high-five-button, .fact-next-button, .warmup-options button) { min-height: 48px; }
+  .cosmic-shell .science-playground { padding-block: clamp(16px, 2vh, 28px); }
+  .cosmic-shell .challenge-mission-status { margin-bottom: clamp(8px, 1.1vh, 20px); }
+  .cosmic-shell .challenge-progress { margin-bottom: clamp(8px, 1.1vh, 18px); }
+  .cosmic-shell .challenge-instruction { padding-block: clamp(8px, 1.1vh, 12px) !important; margin-block: clamp(6px, .8vh, 10px) clamp(8px, 1.1vh, 16px) !important; }
+  .cosmic-shell :is(.challenge-option, .challenge-station) { min-height: clamp(96px, 12vh, 130px); padding-block: clamp(12px, 1.6vh, 22px); gap: clamp(8px, 1.1vh, 14px); }
+  .cosmic-shell .confidence-options .challenge-option { min-height: clamp(76px, 9vh, 96px); padding-block: clamp(10px, 1.3vh, 16px); }
+  .cosmic-shell .challenge-feedback { min-height: 0; margin-top: clamp(8px, 1.1vh, 20px); }
+  .cosmic-shell .challenge-feedback:empty { margin-top: 0; }
+  .cosmic-shell .challenge-actions { margin-top: clamp(8px, 1.1vh, 16px); }
+  .cosmic-shell .comparison-images > img { height: clamp(120px, 16vh, 180px); }
+  .cosmic-shell .challenge-observation > img { height: clamp(112px, 14vh, 160px); }
+  .cosmic-shell :is(.author-input-section, .storybook-ranking) { margin-top: clamp(10px, 1.3vh, 20px) !important; }
+  .cosmic-shell .mascot-success { margin-bottom: clamp(10px, 1.3vh, 18px); }
+
+  .cosmic-shell .card-stage .stage-panel { padding-block: 16px; }
+  .cosmic-shell .card-stage .storybook-card { padding-block: 12px; }
+  .cosmic-shell .card-stage .storybook-kicker { margin-bottom: 4px; }
+  .cosmic-shell .card-stage .storybook-rarity { margin-bottom: 6px; }
+  .cosmic-shell .card-stage .storybook-details { padding-block: 10px; margin-bottom: 8px; gap: 4px; }
+  .cosmic-shell .card-stage .storybook-detail-label:not(:first-child) { margin-top: 4px; }
+  .cosmic-shell .card-stage .storybook-xp-chip { padding-block: 6px; font-size: 1.2rem; }
+  .cosmic-shell .card-stage .xp-summary { padding: 6px; margin-block: 6px; }
+  .cosmic-shell .card-stage .xp-summary :is(span, strong) { padding-block: 4px; }
+  .cosmic-shell .card-stage .author-input-section > label { margin-bottom: 4px !important; line-height: 1.35; }
+  .cosmic-shell .card-stage .author-input-section > .primary-button { margin-top: 8px !important; }
+  .cosmic-shell .card-stage :is(.primary-button, .secondary-button, .leaderboard-cta-button) { min-height: 48px; padding-block: 8px; font-size: 1.05rem; }
+  .cosmic-shell .card-stage .mascot-success .mascot { width: 56px; height: 84px; }
+  .cosmic-shell .card-stage .card-bottom-actions { margin-top: 8px; gap: 8px; }
+  .cosmic-shell .card-stage .card-countdown { margin-top: 8px; padding-block: 6px; }
+  .cosmic-shell .challenge-feedback p { margin-block: 6px; }
+  .cosmic-shell .challenge-pixels { width: clamp(80px, 10vh, 110px); }
+  .cosmic-shell .pixel-mode-controls { margin-bottom: clamp(8px, 1.1vh, 18px); }
+  .cosmic-shell .pixel-builder { padding-block: clamp(12px, 1.6vh, 16px); }
+  .cosmic-shell .challenge-guide-label .mascot { height: clamp(56px, 7.3vh, 64px); }
 }

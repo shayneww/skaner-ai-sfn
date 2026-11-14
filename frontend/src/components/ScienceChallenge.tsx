@@ -78,7 +78,7 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
-  }, [instruction]);
+  }, [instruction, solved]);
 
   const finish = useCallback((awardBonus: boolean) => {
     if (completedRef.current) return;
@@ -139,6 +139,8 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
         </div>
         <p className="result-kicker">Twoja kolej, odkrywco</p>
         <h2 ref={headingRef} tabIndex={-1} id={`challenge-${stage}`}>{challenge.title}</h2>
+        {!solved && (
+          <>
         <p className="challenge-instruction">{instruction}</p>
 
         {stage === "scanning" && (
@@ -268,6 +270,9 @@ export function ScienceChallenge({ stage, scanResult, imageUrl, bonusXp, onCompl
                 </button>
               ))}
             </div>
+          </>
+        )}
+
           </>
         )}
 

@@ -537,6 +537,15 @@ export default function Scanner() {
   const [serverOk, setServerOk] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [processStage, setProcessStage] = useState<ScanStage>("idle");
+  const [scanView, setScanView] = useState<"intro" | "map">("intro");
+  const [mapWasOpened, setMapWasOpened] = useState(false);
+  const [cardView, setCardView] = useState<"details" | "save">("details");
+  const [educationViewForStage, setEducationViewForStage] = useState<ScanStage | null>(null);
+  const presentationRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    presentationRef.current?.focus({ preventScroll: true });
+  }, [scanView, cardView, educationViewForStage]);
   const [stageDetail, setStageDetail] = useState(stageMessages.idle);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
@@ -614,6 +623,8 @@ export default function Scanner() {
   const leaderboardRequestInFlightRef = useRef(false);
 
   const screenMode = getScreenMode(hasStarted, processStage);
+  const isEducationStage = processStage === "prediction" || processStage === "heatmap_quiz";
+  const showStageIntroduction = !isEducationStage || educationViewForStage !== processStage;
   const missionStepIndex = getMissionStepIndex(screenMode, processStage);
 
   const showLiveCamera =
@@ -692,6 +703,10 @@ export default function Scanner() {
     );
     setBonusXp(0);
     setActiveChallenge(null);
+    setScanView("intro");
+    setMapWasOpened(false);
+    setCardView("details");
+    setEducationViewForStage(null);
     challengeResolverRef.current = null;
     predictionSubmittedRef.current = false;
     predictionScoredRef.current = false;
@@ -1496,7 +1511,7 @@ export default function Scanner() {
     if (!image || !capturedImage) return;
 
     const updateMetrics = () => {
-      const scale = Math.max(
+      const scale = Math.min(
         image.naturalWidth ? image.clientWidth / image.naturalWidth : 1,
         image.naturalHeight ? image.clientHeight / image.naturalHeight : 1,
       );
@@ -1630,15 +1645,9 @@ export default function Scanner() {
           />
           <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
         </div>
-        {(!hasStarted || screenMode === "card") && (
-          <Link
-            to={showCardResult ? "/leaderboard?from=scan" : "/leaderboard"}
-            onClick={handleCardRankingNavigation}
-            className="header-nav-pill"
-          >
-            🏆 Ranking Odkrywców
-          </Link>
-        )}
+        <Link to="/leaderboard" className="header-nav-pill">
+          🏆 Ranking Odkrywców
+        </Link>
       </header>
 
       {!hasStarted ? (
@@ -1712,7 +1721,7 @@ export default function Scanner() {
           )}
 
           <div className="stage-grid">
-            <div className="stage-panel glass-panel">
+            <div ref={presentationRef} tabIndex={-1} className="stage-panel glass-panel">
               {screenMode === "card" && (
                 <div className="mascot-success">
                   <Mascot mood="celebrating" />
@@ -1723,6 +1732,8 @@ export default function Scanner() {
               )}
               {screenMode !== "card" && (
                 <>
+                  {(processStage !== "scanning" || scanView === "intro") && (
+                    <>
                   {missionStepIndex >= 0 && (
                     <p className="cosmic-kicker">
                       Etap {missionStepIndex + 1} ·{" "}
@@ -1744,17 +1755,19 @@ export default function Scanner() {
                     </p>
                   )}
 
-                  {processStage !== "idle" && (
+                  {processStage !== "idle" && showStageIntroduction && (
                     <UnifiedTip
                       stage={processStage}
                       detail={stageDetail}
                       hasCapturedImage={!!capturedImage}
                     />
                   )}
-                  <ScienceIllustration stage={processStage} compact />
+                  {showStageIntroduction && <ScienceIllustration stage={processStage} compact />}
+                    </>
+                  )}
 
                   {processStage === "scanning" && (
-                    <div className="feature-map-panel is-in-panel">
+                    <div hidden={scanView !== "map"} className="feature-map-panel is-in-panel">
                       <p className="feature-map-label">Mapa Cech</p>
                       <div className="feature-map-wrapper">
                         <canvas
@@ -1775,6 +1788,23 @@ export default function Scanner() {
                           ))}
                         </div>
                       </div>
+                    </div>
+                  )}
+                  {processStage === "scanning" && (
+                    <div className="presentation-actions">
+                      <button type="button" className="primary-button" onClick={() => {
+                        setMapWasOpened(true);
+                        setScanView(scanView === "intro" ? "map" : "intro");
+                      }}>
+                        {scanView === "intro" ? "Dalej — zobacz pełną mapę cech" : "Wróć do opisu skanowania"}
+                      </button>
+                    </div>
+                  )}
+                  {isEducationStage && showStageIntroduction && (
+                    <div className="presentation-actions">
+                      <button type="button" className="primary-button" onClick={() => setEducationViewForStage(processStage)}>
+                        Dalej — pytanie
+                      </button>
                     </div>
                   )}
                 </>
@@ -1820,7 +1850,7 @@ export default function Scanner() {
 
               {screenMode === "analysis" && (
                 <div className="analysis-stack">
-                  {processStage === "prediction" && (
+                  {processStage === "prediction" && !showStageIntroduction && (
                     <form
                       className="education-interaction-card"
                       onSubmit={handlePredictionSubmit}
@@ -1917,8 +1947,10 @@ export default function Scanner() {
                     </div>
                   )}
 
-                  {processStage === "heatmap_quiz" && (
+                  {processStage === "heatmap_quiz" && !showStageIntroduction && (
                     <div className="education-interaction-card heatmap-quiz-card">
+                      {!heatmapQuizSubmitted && (
+                        <>
                       <div className="education-orbit-icon" aria-hidden="true">
                         🔥
                       </div>
@@ -1959,6 +1991,8 @@ export default function Scanner() {
                           );
                         })}
                       </div>
+                        </>
+                      )}
                       {heatmapQuizFeedback && (
                         <p
                           className={`quiz-feedback ${heatmapQuizResult ? "is-correct" : ""}`}
@@ -1976,6 +2010,8 @@ export default function Scanner() {
                 <article
                   className={`storybook-card ${getCardRarityClass(result?.artifact?.rarity)}`}
                 >
+                  {cardView === "details" && (
+                    <>
                   <p className="storybook-kicker">Misja zakończona 🏆</p>
                   <h2>{result?.artifact?.name}</h2>
                   <p className="storybook-rarity">
@@ -1992,7 +2028,21 @@ export default function Scanner() {
                   </div>
 
                   <div className="storybook-xp-chip">+{cardBaseXp} XP</div>
+                      <div className="presentation-actions">
+                        <button type="button" className="primary-button" onClick={() => setCardView("save")}>
+                          Dalej — zapisz odkrycie
+                        </button>
+                      </div>
+                    </>
+                  )}
 
+                  {cardView === "save" && (
+                    <>
+                      <div className="presentation-actions">
+                        <button type="button" className="secondary-button" onClick={() => setCardView("details")}>
+                          Wróć do Karty Odkrywcy
+                        </button>
+                      </div>
                   {leaderboardPosition === null ? (
                     <div
                       className="author-input-section storybook-card rarity-legendary"
@@ -2137,6 +2187,8 @@ export default function Scanner() {
                       </div>
                     </div>
                   )}
+                    </>
+                  )}
 
                   {cardCountdown !== null && (
                     <p className="card-countdown">
@@ -2195,7 +2247,7 @@ export default function Scanner() {
                 stageFlashKey > 0 ? "is-stage-change" : ""
               } ${showYoloBoxes ? "has-detections" : ""} ${showCardResult ? "is-card-preview" : ""}`}
             >
-              {activeChallenge && (
+              {activeChallenge && (activeChallenge !== "scanning" || scanView === "map" || mapWasOpened) && (
                 <ScienceChallenge
                   key={activeChallenge}
                   stage={activeChallenge}
