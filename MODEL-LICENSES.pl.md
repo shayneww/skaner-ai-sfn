@@ -1,8 +1,36 @@
 ```yaml
 file: MODEL-LICENSES.pl.md
-updated: 2026-10-26
-scope: modele detekcji i nowo dodane zależności
+updated: 2026-11-30
+scope: licencja kodu projektu, modele detekcji i zależności
 ```
+
+# Licencja kodu projektu
+
+Kod autorstwa zespołu projektu jest udostępniany na GNU AGPL w wersji 3
+([LICENSE](LICENSE)), z dodatkowym wymogiem zachowania informacji o autorach
+na podstawie punktu 7(b), opisanym w [NOTICE](NOTICE).
+Lista autorów znajduje się w [AUTHORS.md](AUTHORS.md) oraz w sekcji
+„Autorzy i licencja” dostępnej w nagłówku skanera i rankingu.
+Warunek ten nie zabrania kopiowania, modyfikacji ani komercyjnego wykorzystania
+zgodnego z AGPL. Pełny tekst AGPL pozostaje niezmieniony.
+
+Licencja kodu projektu nie zastępuje licencji cudzych bibliotek, modeli i zasobów.
+Nie udziela praw do logo Uniwersytetu Śląskiego ani innych cudzych oznaczeń.
+Przed udostępnieniem trzeba potwierdzić prawa do grafik, w tym maskotki.
+
+Przy wdrożeniu należy zapewnić dostęp do źródeł odpowiadających udostępnianej
+wersji. Sam link do repozytorium nie wystarczy, jeśli nie zawiera ono tej wersji.
+Zmieniając repozytorium lub publikując fork, trzeba zaktualizować link w
+`frontend/src/components/AuthorsNotice.tsx`. Pliki tekstów prawnych w
+`frontend/src/legal/` są kopiami `LICENSE` i `NOTICE`, dołączanymi do frontendu
+także przy budowie obrazu Docker; przy zmianie NOTICE trzeba uaktualnić obie kopie.
+
+Supertonic 3 używany w `backend/tts_ai.py` ma oddzielne warunki:
+[biblioteka Python](https://pypi.org/project/supertonic/1.3.1/) jest na MIT,
+a [model](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE)
+na OpenRAIL-M, z ograniczeniami użycia i obowiązkami przy udostępnianiu.
+Gemma 3 używana przez Ollama podlega
+[Gemma Terms of Use](https://ai.google.dev/gemma/terms).
 
 # Modele detekcji
 

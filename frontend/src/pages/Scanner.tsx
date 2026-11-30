@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional author-attribution terms: see NOTICE in the repository root.
 import confetti from "canvas-confetti";
 import {
   useCallback,
@@ -31,6 +33,7 @@ import {
 
 import { ExplorerCorner } from "../components/ExplorerCorner";
 import Mascot, { type MascotMood } from "../components/Mascot";
+import AuthorsNotice from "../components/AuthorsNotice";
 import {
   ScienceChallenge,
   type ChallengeStage,
@@ -1645,9 +1648,12 @@ export default function Scanner() {
           />
           <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
         </div>
-        <Link to="/leaderboard" className="header-nav-pill">
-          🏆 Ranking Odkrywców
-        </Link>
+        <div className="header-actions">
+          <AuthorsNotice />
+          <Link to="/leaderboard" className="header-nav-pill">
+            🏆 Ranking Odkrywców
+          </Link>
+        </div>
       </header>
 
       {!hasStarted ? (

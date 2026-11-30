@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional author-attribution terms: see NOTICE in the repository root.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScanResult, ScanStage } from "../types/scanner";
 import { translateDetectionLabel } from "../utils/scanner";

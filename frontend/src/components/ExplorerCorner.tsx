@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional author-attribution terms: see NOTICE in the repository root.
 import confetti from "canvas-confetti";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { scienceFacts } from "../constants/scanner";

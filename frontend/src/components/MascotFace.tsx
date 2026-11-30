@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional author-attribution terms: see NOTICE in the repository root.
 import type { MascotMood } from './Mascot';
 
 /** Static vector expressions: no timers, canvas redraws, filters or SVG morphing. */

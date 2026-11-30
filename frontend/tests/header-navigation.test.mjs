@@ -29,7 +29,7 @@ const views = [
 
 for (const view of views) {
   test(`shared header links directly to ranking in ${view.name}`, () => {
-    const context = { React, Link, usLogo: "logo.svg", ...view, screenMode: getScreenMode(view.hasStarted, view.processStage), showCardResult: view.processStage === "card_result", handleCardRankingNavigation: () => assert.fail("Header navigation must not save a card") };
+    const context = { React, Link, AuthorsNotice: () => null, usLogo: "logo.svg", ...view, screenMode: getScreenMode(view.hasStarted, view.processStage), showCardResult: view.processStage === "card_result", handleCardRankingNavigation: () => assert.fail("Header navigation must not save a card") };
     const Header = new Function(...Object.keys(context), `${outputText}; return Header;`)(...Object.values(context));
     const html = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(Header)));
     assert.match(html, /<a\b[^>]*href="\/leaderboard"[^>]*>🏆 Ranking Odkrywców<\/a>/);

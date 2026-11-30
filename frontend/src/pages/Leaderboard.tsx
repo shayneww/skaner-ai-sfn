@@ -1,7 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional author-attribution terms: see NOTICE in the repository root.
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import usLogo from "../assets/uniwersytet-slaski_logo_na_osi_biale.svg";
 import Mascot from "../components/Mascot";
+import AuthorsNotice from "../components/AuthorsNotice";
 import { playMagic, playPop } from "../utils/sfx";
 import { speech } from "../utils/tts";
 
@@ -151,9 +154,12 @@ export default function Ranking() {
           />
           <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
         </div>
-        <Link to="/" className="header-nav-pill is-back">
-          🚀 Wróć do skanera
-        </Link>
+        <div className="header-actions">
+          <AuthorsNotice />
+          <Link to="/" className="header-nav-pill is-back">
+            🚀 Wróć do skanera
+          </Link>
+        </div>
       </header>
 
       <div className="leaderboard-content">

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional author-attribution terms: see NOTICE in the repository root.
 import type { ScanStage, ScreenMode, LeaderboardAddResponse } from "../types/scanner";
 
 /** Wait for a visual transition; reset/unmount cancels the old mission immediately. */

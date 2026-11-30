@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional author-attribution terms: see NOTICE in the repository root.
 import { memo } from 'react';
 import MascotFace from './MascotFace';
 import guideRobot from '../assets/mascot-guide.webp';

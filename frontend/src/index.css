@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+ * Additional author-attribution terms: see NOTICE in the repository root. */
 @import "tailwindcss";
 
 :root {
@@ -3745,6 +3747,87 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.authors-button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--moon);
+  border-radius: 999px;
+  background: var(--space-deep);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.authors-button:hover {
+  background: #12305a;
+}
+
+.authors-button:focus-visible,
+.authors-dialog :is(a, summary):focus-visible {
+  outline: 3px solid var(--star);
+  outline-offset: 4px;
+}
+
+.authors-dialog {
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  overflow: auto;
+  border: 1px solid var(--moon);
+  border-radius: 20px;
+  background: var(--space-deep);
+  color: var(--text);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.authors-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.authors-dialog-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.global-header .authors-dialog h2 {
+  color: var(--text);
+  font-size: 1.4rem;
+  letter-spacing: normal;
+  text-transform: none;
+  text-shadow: none;
+}
+
+.authors-dialog a {
+  color: var(--moon);
+  text-decoration: underline;
+}
+
+.authors-dialog summary {
+  cursor: pointer;
+}
+
+.authors-links {
+  padding-left: 24px;
+}
+
+.authors-notice-text {
+  white-space: pre-wrap;
+  font: inherit;
 }
 
 .header-nav-pill {

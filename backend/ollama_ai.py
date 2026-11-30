@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional author-attribution terms: see NOTICE in the repository root.
 import socket
 from urllib.parse import urlparse
 import json

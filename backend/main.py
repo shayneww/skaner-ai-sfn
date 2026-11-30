@@ -1,4 +1,6 @@
-﻿import os
+﻿# SPDX-License-Identifier: AGPL-3.0-only
+# Additional author-attribution terms: see NOTICE in the repository root.
+import os
 import logging
 from fastapi import FastAPI, UploadFile, File, Form, Response, HTTPException, Query
 from fastapi.staticfiles import StaticFiles

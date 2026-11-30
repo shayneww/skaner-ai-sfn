@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional author-attribution terms: see NOTICE in the repository root.
 """YOLOX-Tiny adapter. Apache-2.0 weights, MIT/Apache LibreYOLO implementation."""
 import os
 from functools import lru_cache

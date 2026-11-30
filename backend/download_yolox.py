@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional author-attribution terms: see NOTICE in the repository root.
 """Fetch pinned YOLOX-Tiny weights and redistribution notices at image build time."""
 import hashlib
 from pathlib import Path

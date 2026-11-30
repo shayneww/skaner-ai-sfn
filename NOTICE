@@ -1,0 +1,29 @@
+Skaner AI
+Copyright (C) 2026 Natalia Balicka, Jakub Adamczyk, Zuzanna Jasiak,
+for their respective contributions.
+
+Project-authored source code is licensed under the GNU Affero General Public
+License, version 3 only. See LICENSE for the full, unmodified license text.
+
+Additional author-attribution term under GNU AGPL section 7(b)
+-----------------------------------------------------------
+For project-authored material to which the copyright holders apply this term,
+preserve the following reasonable author-attribution notice in copies of that
+material and in the Appropriate Legal Notices displayed by interactive works
+containing it:
+
+Autorzy projektu Skaner AI: Natalia Balicka, Jakub Adamczyk, Zuzanna Jasiak.
+
+The attribution may appear in a readily accessible About, Authors or Legal
+section; it need not appear on every screen or in advertising. You may add
+accurate attribution for your own contributions without removing the original
+attribution. This notice does not imply endorsement by the original authors.
+
+This term preserves author attribution; it does not prohibit copying,
+modification, commercial use or redistribution permitted by the GNU AGPL.
+It does not impose a public attribution requirement on merely running a copy.
+Keep the existing license and copyright notices required by the GNU AGPL.
+
+Third-party components and assets retain their own licenses and rights.
+This notice does not relicense them or grant rights to third-party trademarks,
+logos, images or model weights. See MODEL-LICENSES.pl.md for model information.
