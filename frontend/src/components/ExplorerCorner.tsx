@@ -2,126 +2,18 @@
 // Additional author-attribution terms: see NOTICE in the repository root.
 import confetti from "canvas-confetti";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { scienceFacts } from "../constants/scanner";
 import type { ScanStage } from "../types/scanner";
 import { speak, speech } from "../utils/tts";
 import { playError, playMagic, playPop, playSuccess } from "../utils/sfx";
+import { useLanguage } from "../utils/i18n";
 import Mascot, { type MascotMood } from "./Mascot";
 import { ScienceIllustration } from "./ScienceIllustration";
 
-/* Kącik małego odkrywcy na ekranie startowym.
-   Gierki ze „skaner-ai-stare” (ciekawostki, rozgrzewka, sekretna zagadka
-   pikseli) żyją w zakładkach obok dotychczasowej ilustracji „Od pikseli do
-   cech”, która jest pierwszą, domyślną zakładką — nic z obecnego ekranu nie
-   znika, a panel nie rośnie, bo wszystkie zakładki dzielą jedno miejsce. */
-
-const explorerFacts = [
-  {
-    emoji: "🧠",
-    title: "AI uczy się jak człowiek!",
-    text: "Pokazujemy komputerowi tysiące zdjęć, żeby sam odkrył wzorce — trochę jak nauka nowych słówek ze słownika!",
-  },
-  {
-    emoji: "🧩",
-    title: "Od kresek do całych kształtów",
-    text: "Sztuczny mózg najpierw zauważa proste linie i kolory, a dopiero potem łączy je w całe przedmioty, jak klocki Lego.",
-  },
-  {
-    emoji: "📸",
-    title: "Zdjęcie to dla komputera liczby",
-    text: "Komputer nie widzi kolorów tak jak my. Każdy mały punkcik (piksel) na ekranie to dla niego po prostu liczba!",
-  },
-  {
-    emoji: "🕵️",
-    title: "AI też może się pomylić!",
-    text: "Sztuczna inteligencja nie wie wszystkiego na pewno — ona po prostu zgaduje na podstawie tego, czego się nauczyła.",
-  },
-  {
-    emoji: "🔥",
-    title: "Gdzie patrzy sztuczny mózg?",
-    text: "Dzięki kolorowej mapie ciepła naukowcy mogą podejrzeć, na które miejsca na zdjęciu komputer spojrzał najmocniej!",
-  },
-  {
-    emoji: "💡",
-    title: "Błędy pomagają się uczyć",
-    text: "Kiedy komputer się pomyli, programiści dają mu wskazówkę. Każda pomyłka sprawia, że następnym razem zadziała lepiej!",
-  },
-  {
-    emoji: "🚀",
-    title: "AI pomaga naukowcom",
-    text: "Sztuczna inteligencja pomaga badać daleki kosmos, przewidywać pogodę i pomaga lekarzom w szpitalach.",
-  },
-];
-
-/* Mini-gra: dziecko odsłania kilka pikseli i zgaduje, co się pod nimi chowa.
-   Nagrodą jest sekretna ciekawostka oraz nowa, dumna mina robota. */
-type PixelPuzzle = {
-  emoji: string;
-  correctId: string;
-  answers: { id: string; label: string }[];
-  praise: string;
-  secret: { emoji: string; title: string; text: string };
-};
+/* Kącik małego odkrywcy na ekranie startowym. */
 
 const PIXEL_TILE_COUNT = 12;
 const PIXEL_PEEKS = 5;
 
-/* Poprawna polska odmiana: 1 podgląd, 3 podglądy, 5 podglądów. */
-const peekLabel = (count: number) => {
-  if (count === 1) return "1 podgląd";
-  if (count >= 2 && count <= 4) return `${count} podglądy`;
-  return `${count} podglądów`;
-};
-
-const pixelPuzzles: PixelPuzzle[] = [
-  {
-    emoji: "🐱",
-    correctId: "cat",
-    answers: [
-      { id: "cat", label: "🐱 Kot" },
-      { id: "dog", label: "🐶 Pies" },
-      { id: "bear", label: "🐻 Miś" },
-    ],
-    praise: "Jesteś mistrzem pikseli! Wystarczyło kilka kratek.",
-    secret: {
-      emoji: "🎛️",
-      title: "AI widzi świat w kratkę",
-      text: "Zdjęcie to siatka pikseli, a każdy piksel to liczba. Model zaczyna od garstki liczb i dopiero z nich skleja kształty — tak jak Ty przed chwilą!",
-    },
-  },
-  {
-    emoji: "🚀",
-    correctId: "rocket",
-    answers: [
-      { id: "plane", label: "✈️ Samolot" },
-      { id: "rocket", label: "🚀 Rakieta" },
-      { id: "helicopter", label: "🚁 Helikopter" },
-    ],
-    praise: "Brawo! Rakieta rozpoznana po kilku pikselach.",
-    secret: {
-      emoji: "🧱",
-      title: "Sieć uczy się warstwami",
-      text: "Pierwsze warstwy widzą tylko kreski i kolory, kolejne łączą je w kształty, a ostatnie poznają całe przedmioty. Dlatego AI na początku widzi niewyraźnie!",
-    },
-  },
-  {
-    emoji: "🍕",
-    correctId: "pizza",
-    answers: [
-      { id: "pizza", label: "🍕 Pizza" },
-      { id: "cake", label: "🎂 Tort" },
-      { id: "sandwich", label: "🥪 Kanapka" },
-    ],
-    praise: "Pysznie rozpoznane! Tak właśnie zgaduje model.",
-    secret: {
-      emoji: "📊",
-      title: "AI mówi, jak bardzo jest pewna",
-      text: "Model nie odpowiada tylko „tak” albo „nie”. Podaje procent pewności, na przykład 92%. Dzięki temu wiemy, kiedy warto sprawdzić jeszcze raz.",
-    },
-  },
-];
-
-/* Zakładka 1: dotychczasowa ilustracja + możliwość przejścia przez kolejne kroki misji. */
 const lessonStages: ScanStage[] = [
   "scanning",
   "yolo_result",
@@ -131,12 +23,13 @@ const lessonStages: ScanStage[] = [
 ];
 
 function HowAiWorks() {
+  const { t } = useLanguage();
   const [lessonIndex, setLessonIndex] = useState(0);
   const nextLesson = () => {
     const next = (lessonIndex + 1) % lessonStages.length;
     setLessonIndex(next);
     speech.enterStage(`corner-lesson-${next}`);
-    const fact = scienceFacts[lessonStages[next]];
+    const fact = t.scienceFacts[lessonStages[next]];
     if (fact) void speak(fact.title);
   };
   return (
@@ -145,7 +38,7 @@ function HowAiWorks() {
       <div className="corner-lessons-nav">
         <div
           className="fact-dots"
-          aria-label={`Krok ${lessonIndex + 1} z ${lessonStages.length}`}
+          aria-label={t.corner.stepDotsAria(lessonIndex + 1, lessonStages.length)}
         >
           {lessonStages.map((stage, index) => (
             <span
@@ -156,8 +49,8 @@ function HowAiWorks() {
         </div>
         <button className="fact-next-button" type="button" onClick={nextLesson}>
           {lessonIndex === lessonStages.length - 1
-            ? "Od początku"
-            : "Następny krok"}{" "}
+            ? t.corner.startOverBtn
+            : t.corner.nextStepBtn}{" "}
           <span aria-hidden="true">→</span>
         </button>
       </div>
@@ -165,8 +58,9 @@ function HowAiWorks() {
   );
 }
 
-/* Zakładka 2: karuzela ciekawostek. Odznaka po obejrzeniu wszystkich. */
 function FactCarousel({ onDone }: { onDone: () => void }) {
+  const { t } = useLanguage();
+  const explorerFacts = t.corner.explorerFacts;
   const [factIndex, setFactIndex] = useState(0);
   const seen = useRef(new Set([0]));
   const fact = explorerFacts[factIndex];
@@ -184,9 +78,7 @@ function FactCarousel({ onDone }: { onDone: () => void }) {
     <section className="fact-card" aria-live="polite">
       <div className="playground-heading">
         <span aria-hidden="true">💡</span>
-        <span>
-          Ciekawostka {factIndex + 1}/{explorerFacts.length}
-        </span>
+        <span>{t.corner.factCounter(factIndex + 1, explorerFacts.length)}</span>
         <div className="fact-dots" aria-hidden="true">
           {explorerFacts.map((item, index) => (
             <span
@@ -204,59 +96,15 @@ function FactCarousel({ onDone }: { onDone: () => void }) {
         <p>{fact.text}</p>
       </div>
       <button className="fact-next-button" type="button" onClick={next}>
-        Następna ciekawostka <span aria-hidden="true">→</span>
+        {t.corner.nextFactBtn} <span aria-hidden="true">→</span>
       </button>
     </section>
   );
 }
 
-/* Zakładka 3: rozgrzewka. Pierwsze pytanie pochodzi ze starej wersji,
-   kolejne rozwijają ten sam pomysł — krótko, z robotem, który reaguje. */
-type WarmupQuestion = {
-  question: string;
-  options: { id: string; label: string }[];
-  correctId: string;
-  correct: string;
-  wrong: string;
-};
-
-const warmupQuestions: WarmupQuestion[] = [
-  {
-    question: "Co pokazuje kolorowa mapa ciepła na zdjęciu?",
-    options: [
-      { id: "heatmap", label: "🔥 Miejsca, na które patrzyła AI" },
-      { id: "temperature", label: "🌡️ Jak gorący jest przedmiot" },
-    ],
-    correctId: "heatmap",
-    correct: "Brawo, mały detektywie! Kolory pokazują najważniejsze wskazówki dla sztucznej inteligencji. 🎉",
-    wrong:
-      "Prawie! Skaner to nie termometr — kolory pokazują uwagę sztucznej inteligencji! 🧭",
-  },
-  {
-    question: "Z czego dla komputera składa się każde zdjęcie?",
-    options: [
-      { id: "pixels", label: "🔢 Z pikseli, czyli małych liczb" },
-      { id: "paint", label: "🎨 Z prawdziwej farby plakatowej" },
-    ],
-    correctId: "pixels",
-    correct: "Dokładnie tak! Obraz to dla komputera wielka siatka liczb opisujących kolory. 🧮",
-    wrong:
-      "Nie tym razem! Komputer nie używa farby — widzi zdjęcie jako tysiące kolorowych liczb. 🔢",
-  },
-  {
-    question: "Czy sztuczna inteligencja zawsze ma 100% racji?",
-    options: [
-      { id: "no", label: "🕵️ Nie, czasem potrafi się pomylić" },
-      { id: "yes", label: "💯 Tak, wie wszystko na świecie" },
-    ],
-    correctId: "no",
-    correct: "Świetna odpowiedź! Nawet najmądrzejsza AI może się pomylić, dlatego zawsze warto ją sprawdzać. 🔎",
-    wrong:
-      "AI też popełnia błędy! Zgaduje na podstawie przykładów, więc człowiek powinien mieć na nią oko. 🙂",
-  },
-];
-
 function WarmupQuiz({ onDone }: { onDone: () => void }) {
+  const { t } = useLanguage();
+  const warmupQuestions = t.corner.warmupQuestions;
   const [questionIndex, setQuestionIndex] = useState(0);
   const [answer, setAnswer] = useState<string | null>(null);
   const [score, setScore] = useState(0);
@@ -275,8 +123,8 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
     }
     void speak(
       id === item.correctId
-        ? "Brawo! Świetna odpowiedź."
-        : "Dobra próba. Sprawdź właściwą odpowiedź na ekranie.",
+        ? t.corner.warmupTtsCorrect
+        : t.corner.warmupTtsWrong,
       `warmup-answer-${questionIndex}`,
       { replace: true },
     );
@@ -293,15 +141,12 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
   };
 
   const next = () => {
-    setQuestionIndex((questionIndex + 1) % warmupQuestions.length);
-    speech.enterStage(
-      `corner-quiz-${(questionIndex + 1) % warmupQuestions.length}`,
-    );
-    void speak(
-      warmupQuestions[(questionIndex + 1) % warmupQuestions.length].question,
-      "question",
-      { replace: true },
-    );
+    const nextIdx = (questionIndex + 1) % warmupQuestions.length;
+    setQuestionIndex(nextIdx);
+    speech.enterStage(`corner-quiz-${nextIdx}`);
+    void speak(warmupQuestions[nextIdx].question, "question", {
+      replace: true,
+    });
     if (isLast) setScore(0);
     setAnswer(null);
   };
@@ -311,7 +156,7 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
       <div className="playground-heading">
         <span aria-hidden="true">🚀</span>
         <span>
-          Pytanie {questionIndex + 1}/{warmupQuestions.length}
+          {t.corner.questionCounter(questionIndex + 1, warmupQuestions.length)}
         </span>
         <div className="fact-dots" aria-hidden="true">
           {warmupQuestions.map((question, index) => (
@@ -357,7 +202,7 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
             {isCorrect ? item.correct : item.wrong}
             {isLast && (
               <small className="warmup-score">
-                Wynik: {score}/{warmupQuestions.length} ⭐
+                {t.corner.warmupScoreLabel(score, warmupQuestions.length)}
               </small>
             )}
           </p>
@@ -365,7 +210,7 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
       )}
       {answer && (
         <button className="fact-next-button" type="button" onClick={next}>
-          {isLast ? "Zagraj jeszcze raz" : "Następne pytanie"}{" "}
+          {isLast ? t.corner.playAgainBtn : t.corner.nextQuestionBtn}{" "}
           <span aria-hidden="true">→</span>
         </button>
       )}
@@ -374,13 +219,14 @@ function WarmupQuiz({ onDone }: { onDone: () => void }) {
 }
 
 function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
+  const { t } = useLanguage();
+  const pixelPuzzles = t.corner.pixelPuzzles;
   const [puzzleIndex, setPuzzleIndex] = useState(0);
   const [openTiles, setOpenTiles] = useState<number[]>([]);
   const [wrongTries, setWrongTries] = useState<string[]>([]);
   const [solved, setSolved] = useState(false);
 
   const puzzle = pixelPuzzles[puzzleIndex];
-  // Every mistake buys one extra peek, so nobody gets stuck.
   const peekBudget = PIXEL_PEEKS + wrongTries.length;
   const peeksLeft = Math.max(0, peekBudget - openTiles.length);
   const allRevealed = solved || openTiles.length >= PIXEL_TILE_COUNT;
@@ -404,29 +250,25 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
         origin: { y: 0.7 },
         colors: ["#8bf4ff", "#ffe78a", "#ff8ad8", "#76ffc8"],
       });
-      void speak("Brawo! Odblokowałeś sekretną ciekawostkę.", "puzzle-solved", {
+      void speak(t.corner.puzzleSolvedTts, "puzzle-solved", {
         replace: true,
       });
       return;
     }
     playError();
     setWrongTries([...wrongTries, id]);
-    void speak(
-      "Dobra próba. Odsłoń kolejne piksele i spróbuj jeszcze raz.",
-      `puzzle-answer-${id}`,
-      { replace: true },
-    );
+    void speak(t.corner.puzzleRetryTts, `puzzle-answer-${id}`, {
+      replace: true,
+    });
   };
 
   const nextPuzzle = () => {
     speech.enterStage(
       `corner-secret-${(puzzleIndex + 1) % pixelPuzzles.length}`,
     );
-    void speak(
-      "Kolejna zagadka. Odsłoń piksele i spróbuj rozpoznać przedmiot.",
-      "question",
-      { replace: true },
-    );
+    void speak(t.corner.nextPuzzleTts, "question", {
+      replace: true,
+    });
     setPuzzleIndex((current) => (current + 1) % pixelPuzzles.length);
     setOpenTiles([]);
     setWrongTries([]);
@@ -440,10 +282,13 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
     >
       <div className="playground-heading">
         <span aria-hidden="true">🔐</span>
-        <span>Sekretna ciekawostka</span>
+        <span>{t.corner.secretHeading}</span>
         <div
           className="fact-dots"
-          aria-label={`Tajemnica ${puzzleIndex + 1} z ${pixelPuzzles.length}`}
+          aria-label={t.corner.secretDotsAria(
+            puzzleIndex + 1,
+            pixelPuzzles.length,
+          )}
         >
           {pixelPuzzles.map((item, index) => (
             <span
@@ -453,13 +298,13 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
           ))}
         </div>
       </div>
-      <h2 id="secret-fact-title">Odsłoń piksele i zgadnij!</h2>
+      <h2 id="secret-fact-title">{t.corner.secretTitle}</h2>
       <p className="secret-fact-hint">
         {solved
-          ? "Robot jest z Ciebie dumny — oto nagroda!"
+          ? t.corner.secretSolvedHint
           : peeksLeft === 0
-            ? "Podglądy się skończyły — czas zgadywać! 🎯"
-            : `Masz ${peekLabel(peeksLeft)}. Klikaj kratki, a potem wybierz, co się pod nimi chowa.`}
+            ? t.corner.secretNoPeeksHint
+            : t.corner.secretPeeksHint(peeksLeft)}
       </p>
 
       <div className="pixel-board">
@@ -470,7 +315,7 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
           <div
             className="pixel-grid"
             role="group"
-            aria-label="Siatka pikseli do odsłonięcia"
+            aria-label={t.corner.pixelGridAria}
           >
             {Array.from({ length: PIXEL_TILE_COUNT }, (_, index) => {
               const isOpen = allRevealed || openTiles.includes(index);
@@ -481,7 +326,7 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
                   className={isOpen ? "is-open" : ""}
                   onClick={() => peekTile(index)}
                   disabled={isOpen || solved || peeksLeft === 0}
-                  aria-label={`Piksel ${index + 1}${isOpen ? ", odsłonięty" : ", zakryty"}`}
+                  aria-label={t.corner.pixelTileAria(index + 1, isOpen)}
                 >
                   ✦
                 </button>
@@ -493,7 +338,7 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
         {!solved && (
           <div
             className="pixel-peeks"
-            aria-label={`Podglądy: ${peeksLeft} z ${peekBudget}`}
+            aria-label={t.corner.peeksLeftAria(peeksLeft, peekBudget)}
           >
             {Array.from({ length: peekBudget }, (_, index) => (
               <span key={index} className={index < peeksLeft ? "is-lit" : ""} />
@@ -526,8 +371,7 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
 
       {!solved && wrongTries.length > 0 && (
         <p className="warmup-feedback is-wrong" role="status">
-          Nie tym razem! Dostajesz jeszcze jeden podgląd — odsłoń piksel i
-          spróbuj ponownie. 🔎
+          {t.corner.wrongTryHint}
         </p>
       )}
 
@@ -549,7 +393,7 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
             type="button"
             onClick={nextPuzzle}
           >
-            Kolejna tajemnica <span aria-hidden="true">→</span>
+            {t.corner.nextMysteryBtn} <span aria-hidden="true">→</span>
           </button>
         </div>
       )}
@@ -559,14 +403,9 @@ function SecretFactChallenge({ onSolved }: { onSolved: () => void }) {
 
 type CornerTab = "lessons" | "facts" | "quiz" | "secret";
 
-const cornerTabs: { id: CornerTab; emoji: string; label: string }[] = [
-  { id: "lessons", emoji: "🔭", label: "Jak działa AI" },
-  { id: "facts", emoji: "💡", label: "Ciekawostki" },
-  { id: "quiz", emoji: "🚀", label: "Rozgrzewka" },
-  { id: "secret", emoji: "🔐", label: "Zagadka pikseli" },
-];
-
 export function ExplorerCorner() {
+  const { t } = useLanguage();
+  const cornerTabs = t.corner.tabs;
   const [activeTab, setActiveTab] = useState<CornerTab>("lessons");
   const [badges, setBadges] = useState<CornerTab[]>([]);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -580,12 +419,12 @@ export function ExplorerCorner() {
   const selectTab = (tab: CornerTab) => {
     if (tab !== activeTab) {
       speech.enterStage(`corner-${tab}`);
-      if (tab === "quiz") void speak(warmupQuestions[0].question, "question");
+      if (tab === "quiz")
+        void speak(t.corner.warmupQuestions[0].question, "question");
     }
     setActiveTab(tab);
   };
 
-  // Strzałki przełączają zakładki (wzorzec WAI-ARIA „tabs”).
   const onTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
@@ -609,12 +448,12 @@ export function ExplorerCorner() {
   const gameBadges = badges.length;
 
   return (
-    <section className="explorer-corner" aria-label="Kącik małego odkrywcy">
+    <section className="explorer-corner" aria-label={t.corner.sectionAria}>
       <div className="corner-header">
         <div
           className="corner-tabs"
           role="tablist"
-          aria-label="Zabawy przed misją"
+          aria-label={t.corner.tablistAria}
         >
           {cornerTabs.map((tab, index) => (
             <button
@@ -637,7 +476,10 @@ export function ExplorerCorner() {
               </span>
               <span>{tab.label}</span>
               {badges.includes(tab.id) && (
-                <span className="corner-tab-badge" aria-label="ukończone">
+                <span
+                  className="corner-tab-badge"
+                  aria-label={t.corner.completedAria}
+                >
                   ★
                 </span>
               )}
@@ -645,11 +487,10 @@ export function ExplorerCorner() {
           ))}
         </div>
         <p className="corner-badges" aria-live="polite">
-          Odznaki: <strong>{gameBadges}/3</strong> {"⭐".repeat(gameBadges)}
+          {t.corner.badgesLabel} <strong>{gameBadges}/3</strong>{" "}
+          {"⭐".repeat(gameBadges)}
         </p>
       </div>
-      {/* Wszystkie panele leżą w jednej komórce siatki: wysokość nie skacze
-          przy przełączaniu, a stan gier zostaje zachowany. */}
       <div className="corner-panels">
         {cornerTabs.map((tab) => (
           <div

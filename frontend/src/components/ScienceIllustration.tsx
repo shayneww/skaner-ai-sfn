@@ -2,15 +2,30 @@
 // Additional author-attribution terms: see NOTICE in the repository root.
 import type { ScanStage } from "../types/scanner";
 
-const lessons: Partial<Record<ScanStage, { title: string; description: string; kind: string }>> = {
-  prediction: { title: "Najpierw twoja hipoteza..", description: "", kind: "hypothesis" },
-  scanning: { title: "Od pikseli do kształtów..", description: "", kind: "pixels" },
-  activation_grid: { title: "Razem łączymy wskazówki..", description: "", kind: "network" },
-  yolo_result: { title: "Kształt staje się wskazówką..", description: "", kind: "detect" },
-  heatmap_quiz: { title: "Gdzie szukać wskazówek?..", description: "", kind: "heatmap" },
-  gradcam_result: { title: "Kolory pokazują uwagę..", description: "", kind: "heatmap" },
-  gemini_result: { title: "Z rozpoznania powstaje opowieść..", description: "", kind: "story" },
-  card_result: { title: "Odkrycie zapisane!", description: "", kind: "story" },
+const lessonsByLang: Record<
+  "pl" | "en",
+  Partial<Record<ScanStage, { title: string; description: string; kind: string }>>
+> = {
+  pl: {
+    prediction: { title: "Najpierw twoja hipoteza..", description: "", kind: "hypothesis" },
+    scanning: { title: "Od pikseli do kształtów..", description: "", kind: "pixels" },
+    activation_grid: { title: "Razem łączymy wskazówki..", description: "", kind: "network" },
+    yolo_result: { title: "Kształt staje się wskazówką..", description: "", kind: "detect" },
+    heatmap_quiz: { title: "Gdzie szukać wskazówek?..", description: "", kind: "heatmap" },
+    gradcam_result: { title: "Kolory pokazują uwagę..", description: "", kind: "heatmap" },
+    gemini_result: { title: "Z rozpoznania powstaje opowieść..", description: "", kind: "story" },
+    card_result: { title: "Odkrycie zapisane!", description: "", kind: "story" },
+  },
+  en: {
+    prediction: { title: "First, your hypothesis..", description: "", kind: "hypothesis" },
+    scanning: { title: "From pixels to shapes..", description: "", kind: "pixels" },
+    activation_grid: { title: "Connecting clues together..", description: "", kind: "network" },
+    yolo_result: { title: "A shape becomes a clear clue..", description: "", kind: "detect" },
+    heatmap_quiz: { title: "Where to look for clues?..", description: "", kind: "heatmap" },
+    gradcam_result: { title: "Colors show AI focus..", description: "", kind: "heatmap" },
+    gemini_result: { title: "Detection turns into a story..", description: "", kind: "story" },
+    card_result: { title: "Discovery saved!", description: "", kind: "story" },
+  },
 };
 
 export function ScienceIllustration({ stage, compact = false, onActivate, activated = false }: {
@@ -19,7 +34,9 @@ export function ScienceIllustration({ stage, compact = false, onActivate, activa
   onActivate?: () => void;
   activated?: boolean;
 }) {
-  const lesson = lessons[stage];
+  const isEn =
+    (globalThis as { __i18n?: { lang?: "pl" | "en" } }).__i18n?.lang === "en";
+  const lesson = lessonsByLang[isEn ? "en" : "pl"][stage];
   if (!lesson) return null;
 
   return (
@@ -39,7 +56,7 @@ export function ScienceIllustration({ stage, compact = false, onActivate, activa
             <path d="M280 92c0-29 47-29 47 0 0 19-27 18-27 39" stroke="var(--star)" strokeWidth="9" strokeLinecap="round" />
             <circle cx="300" cy="151" r="5" fill="var(--star)" />
             <circle className="science-neuron" cx="173" cy="159" r="9" fill="var(--pink)" />
-            <text x="300" y="225">OBSERWUJ · ZAPYTAJ · SPRAWDŹ</text>
+            <text x="300" y="225">{isEn ? "OBSERVE · QUESTION · VERIFY" : "OBSERWUJ · ZAPYTAJ · SPRAWDŹ"}</text>
           </g>
         )}
         {lesson.kind === "pixels" && (
@@ -51,12 +68,12 @@ export function ScienceIllustration({ stage, compact = false, onActivate, activa
             <path d="M265 122h65m-12-12 12 12-12 12" stroke="var(--star)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
             <rect x="361" y="60" width="137" height="137" rx="18" fill="var(--moon)" fillOpacity=".08" stroke="var(--moon)" strokeOpacity=".6" />
             <path d="M385 170v-55l30-28 29 28v55m-58-42h86" stroke="var(--green)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-            <text x="170" y="225">PIKSELE</text><text x="430" y="225">WZORY I KRAWĘDZIE</text>
+            <text x="170" y="225">{isEn ? "PIXELS" : "PIKSELE"}</text><text x="430" y="225">{isEn ? "PATTERNS & EDGES" : "WZORY I KRAWĘDZIE"}</text>
           </g>
         )}
         {lesson.kind === "network" && (
           <g role={onActivate ? "button" : undefined} tabIndex={onActivate ? 0 : undefined}
-            aria-label={onActivate ? "Przekaż cechy do kolejnej warstwy" : undefined}
+            aria-label={onActivate ? (isEn ? "Pass features to the next layer" : "Przekaż cechy do kolejnej warstwy") : undefined}
             aria-disabled={onActivate ? activated : undefined} pointerEvents={onActivate ? "all" : undefined}
             onClick={onActivate} onKeyDown={onActivate ? event => {
               if (event.key === "Enter" || event.key === " ") {
@@ -72,7 +89,7 @@ export function ScienceIllustration({ stage, compact = false, onActivate, activa
             {[0, 1, 2, 3].map(layer => Array.from({ length: 4 }, (_, row) => (
               <circle className="science-neuron" key={`${layer}-${row}`} cx={120 + layer * 120} cy={66 + row * 40} r="12" fill={layer === 3 ? "var(--star)" : "var(--space-deep)"} stroke={layer === 1 ? "var(--pink)" : "var(--moon)"} strokeWidth="3" style={{ animationDelay: `${layer * .3 + row * .1}s` }} />
             )))}
-            <text x="120" y="225">CECHY</text><text x="300" y="225">WARSTWY SIECI</text><text x="480" y="225">WYNIK</text>
+            <text x="120" y="225">{isEn ? "CLUES" : "CECHY"}</text><text x="300" y="225">{isEn ? "HIDDEN LAYERS" : "WARSTWY SIECI"}</text><text x="480" y="225">{isEn ? "MATCH" : "WYNIK"}</text>
           </g>
         )}
         {(lesson.kind === "detect" || lesson.kind === "heatmap") && (
@@ -94,7 +111,7 @@ export function ScienceIllustration({ stage, compact = false, onActivate, activa
                 <path d="M449 78v40" stroke="var(--star)" strokeWidth="8" strokeLinecap="round" />
               </g>
             )}
-            <text x="300" y="237">{lesson.kind === "detect" ? "PRZYKŁAD: BUTELKA" : "UWAGA MODELU ≠ TEMPERATURA"}</text>
+            <text x="300" y="237">{lesson.kind === "detect" ? (isEn ? "EXAMPLE: A BOTTLE" : "PRZYKŁAD: BUTELKA") : (isEn ? "MODEL FOCUS ≠ TEMPERATURE" : "UWAGA MODELU ≠ TEMPERATURA")}</text>
           </g>
         )}
         {lesson.kind === "story" && (
@@ -104,14 +121,14 @@ export function ScienceIllustration({ stage, compact = false, onActivate, activa
             <path d="M224 125h64m-12-12 12 12-12 12" stroke="var(--star)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
             <path d="M325 62q48-18 86 6 38-24 86-6v129q-48-18-86 6-38-24-86-6Z" fill="var(--pink)" fillOpacity=".12" stroke="var(--pink)" strokeWidth="3" strokeLinejoin="round" />
             <path className="science-story-ink" pathLength="1" d="M411 69v126m-65-94h43m-43 22h43m-43 22h31m57-44h43m-43 22h43m-43 22h31" stroke="var(--pink)" strokeOpacity=".8" strokeWidth="3" strokeLinecap="round" />
-            <text x="153" y="225">OBSERWACJA</text><text x="411" y="225">FANTASTYCZNA OPOWIEŚĆ</text>
+            <text x="153" y="225">{isEn ? "CAMERA VIEW" : "OBSERWACJA"}</text><text x="411" y="225">{isEn ? "FANTASY SPACE STORY" : "FANTASTYCZNA OPOWIEŚĆ"}</text>
           </g>
         )}
       </svg>
       <figcaption className="science-illustration-caption">
         <strong>{lesson.title}</strong>
         {onActivate && (
-          <span role="status" className="challenge-sr-only">{activated ? "Cechy przekazane do kolejnej warstwy!" : ""}</span>
+          <span role="status" className="challenge-sr-only">{activated ? (isEn ? "Features passed to the next layer!" : "Cechy przekazane do kolejnej warstwy!") : ""}</span>
         )}
       </figcaption>
     </figure>

@@ -100,7 +100,13 @@ export class SpeechQueue {
     if (!item) { this.notifyIdle(); return; }
     let audio: HTMLAudioElement;
     try {
-      audio = this.createAudio(`/api/tts?text=${encodeURIComponent(item.text)}`);
+      const langParam =
+        (globalThis as { __i18n?: { lang?: string } }).__i18n?.lang === "en"
+          ? "&lang=en"
+          : "";
+      audio = this.createAudio(
+        `/api/tts?text=${encodeURIComponent(item.text)}${langParam}`,
+      );
     } catch {
       item.resolve();
       this.playNext();

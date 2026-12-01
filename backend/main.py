@@ -46,14 +46,17 @@ async def root():
     }
 
 @app.get("/api/status")
-async def get_server_status():
-    return {"status": "Połączono z serwerem"}
+async def get_server_status(lang: str = Query("pl", max_length=10)):
+    is_en = str(lang or "pl").strip().lower().startswith("en")
+    return {"status": "Server connected" if is_en else "Połączono z serwerem"}
 
 @app.post("/api/detect")
 async def detect(
     file: UploadFile = File(...),
     model_name: str = "yolov8",
-    user_guess: str = Form(None)):
+    user_guess: str = Form(None),
+    lang: str = Form("pl")):
+    is_en = str(lang or "pl").strip().lower().startswith("en")
     image_bytes = await file.read()
 
     detections = detect_objects_from_bytes(image_bytes, model_name)
@@ -75,7 +78,11 @@ async def detect(
         # 1. Najpierw Ollama (lokalny model wizyjny z załączonym zdjęciem)
         try:
             print("[LLM Vision] Próba identyfikacji przez Ollama...")
-            opinion_result = identify_unknown_object_ollama(image_bytes, user_guess)
+            opinion_result = (
+                identify_unknown_object_ollama(image_bytes, user_guess, lang="en")
+                if is_en
+                else identify_unknown_object_ollama(image_bytes, user_guess)
+            )
             print("[LLM Vision] Sukces identyfikacji przez Ollama")
         except Exception as ollama_err:
             ollama_offline = True
@@ -83,13 +90,19 @@ async def detect(
             # 2. Fallback na Gemini Vision jeśli dostępne
             try:
                 print("[LLM Vision] Próba identyfikacji przez Gemini...")
-                opinion_result = identify_unknown_object_gemini(image_bytes, user_guess)
+                opinion_result = (
+                    identify_unknown_object_gemini(image_bytes, user_guess, lang="en")
+                    if is_en
+                    else identify_unknown_object_gemini(image_bytes, user_guess)
+                )
                 print("[LLM Vision] Sukces identyfikacji przez Gemini")
             except Exception as gemini_err:
                 print(f"[LLM Vision] Gemini również niedostępne: {gemini_err}")
 
         if opinion_result and opinion_result.get("sentence"):
-            item_label = opinion_result.get("item") or "Zidentyfikowany przedmiot"
+            item_label = opinion_result.get("item") or (
+                "Identified object" if is_en else "Zidentyfikowany przedmiot"
+            )
             sentence = opinion_result["sentence"]
             bonus_xp = opinion_result.get("bonus_xp", 0)
 
@@ -106,15 +119,22 @@ async def detect(
 
             artifact = {
                 "name": item_label.capitalize(),
-                "rarity": "Pospolity",
-                "power": "Przedmiot codziennego użytku zidentyfikowany przez model wizyjny.",
+                "rarity": "Common" if is_en else "Pospolity",
+                "power": (
+                    "Everyday object identified by the vision model."
+                    if is_en
+                    else "Przedmiot codziennego użytku zidentyfikowany przez model wizyjny."
+                ),
                 "xp": 100,
                 "bonus_xp": bonus_xp,
                 "description": sentence
             }
             print(f"[Vision Fallback] Zidentyfikowano obiekt: {item_label} -> {sentence}")
+        elif is_en and detections and detections[0].get("label") == "Nieznany artefakt":
+            detections[0]["label"] = "Unknown artifact"
 
-    first_label = detections[0]["label"] if detections else "Nieznany artefakt"
+    default_unknown_label = "Unknown artifact" if is_en else "Nieznany artefakt"
+    first_label = detections[0]["label"] if detections else default_unknown_label
     print(f"[Model] Główny obiekt: {first_label}")
 
     if artifact is None:
@@ -122,7 +142,11 @@ async def detect(
         try:
             print(f"[LLM] Próba Gemini dla obiektu: {first_label}")
 
-            artifact = generate_artifact_card(first_label, user_guess)
+            artifact = (
+                generate_artifact_card(first_label, user_guess, lang="en")
+                if is_en
+                else generate_artifact_card(first_label, user_guess)
+            )
 
             if not artifact or "error" in artifact or "name" not in artifact:
                 raise ValueError("Gemini zwróciło niepełną lub błędną odpowiedź")
@@ -135,7 +159,11 @@ async def detect(
                 print("[LLM] Przełączam na Ollama + model lokalny...")
                 # 2. Jeśli Gemini nie działa, używamy lokalnego modelu Ollama
                 try:
-                    artifact = generate_artifact_card_ollama(first_label, image_bytes, user_guess)
+                    artifact = (
+                        generate_artifact_card_ollama(first_label, image_bytes, user_guess, lang="en")
+                        if is_en
+                        else generate_artifact_card_ollama(first_label, image_bytes, user_guess)
+                    )
 
                     if (not artifact or "name" not in artifact):
                         raise ValueError("Ollama zwróciła niepełną odpowiedź")
@@ -147,16 +175,28 @@ async def detect(
 
             if artifact is None:
                 # 3. Ostateczny fallback, jeśli oba LLM-y zawiodą
-                artifact = {
-                    "name": (f"Tajemniczy artefakt kategorii {first_label}"),
-                    "rarity": "Nieznany",
-                    "power": (f"Rozpoznanie obiektu typu {first_label}"),
-                    "xp": 10,
-                    "description": (
-                        f"System rozpoznał obiekt jako {first_label}. "
-                        "Karta została utworzona na podstawie wyniku YOLO."
-                    )
-                }
+                if is_en:
+                    artifact = {
+                        "name": f"Mysterious {first_label} Artifact",
+                        "rarity": "Unknown",
+                        "power": f"Detected object of type {first_label}",
+                        "xp": 10,
+                        "description": (
+                            f"The system detected this object as {first_label}. "
+                            "Card created directly from the YOLO result."
+                        ),
+                    }
+                else:
+                    artifact = {
+                        "name": (f"Tajemniczy artefakt kategorii {first_label}"),
+                        "rarity": "Nieznany",
+                        "power": (f"Rozpoznanie obiektu typu {first_label}"),
+                        "xp": 10,
+                        "description": (
+                            f"System rozpoznał obiekt jako {first_label}. "
+                            "Karta została utworzona na podstawie wyniku YOLO."
+                        )
+                    }
 
     explanation_image = generate_explanation_image(
         image_bytes,
@@ -192,12 +232,15 @@ async def get_leaderboard():
     }
 
 @app.get("/api/tts")
-def tts(text: str = Query(min_length=1, max_length=2000)):
+def tts(
+    text: str = Query(min_length=1, max_length=2000),
+    lang: str = Query("pl", max_length=10),
+):
     text = text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Tekst nie może być pusty.")
     try:
-        audio = synthesize_speech(text)
+        audio = synthesize_speech(text, lang=lang)
     except Exception as error:
         logging.getLogger(__name__).exception("Supertonic speech synthesis failed")
         raise HTTPException(status_code=503, detail="Synteza mowy jest chwilowo niedostępna.") from error

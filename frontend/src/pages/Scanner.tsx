@@ -21,12 +21,9 @@ import type {
 } from "../types/scanner";
 
 import {
-  missionSteps,
   scanStageDurationsMs,
   scienceFacts,
-  stageCopy,
   stageMessages,
-  stageSubtitle,
   stageTransitions,
   ttsLines,
 } from "../constants/scanner";
@@ -57,6 +54,7 @@ import {
   translateDetectionLabel,
   wait,
 } from "../utils/scanner";
+import { translations, useLanguage, type Language } from "../utils/i18n";
 
 const HEATMAP_QUIZ_FEEDBACK_MS = 3600;
 
@@ -71,28 +69,6 @@ const heatmapQuizOptions = [
   },
   { id: "object-weight", label: "⚖️ Masę i wagę zeskanowanego obiektu" },
   { id: "xp-points", label: "⭐ Punkty bonusowe dla gracza" },
-] as const;
-
-const PREDICTION_SUGGESTIONS = [
-  { id: "telefon", label: "📱 Telefon" },
-  { id: "butelka", label: "🍾 Butelka" },
-  { id: "kubek", label: "☕ Kubek" },
-  { id: "myszka", label: "🖱️ Myszka" },
-  { id: "pilot", label: "🎮 Pilot" },
-  { id: "książka", label: "📚 Książka" },
-  { id: "klawiatura", label: "⌨️ Klawiatura" },
-  { id: "zegar", label: "⌚ Zegarek" },
-] as const;
-
-const SCIENTIFIC_NICKNAMES = [
-  "Odkrywca ŚFN",
-  "Profesor Pixel",
-  "Badacz Neuronów",
-  "Cyfrowy Mistrz",
-  "Mistrz Algorytmów",
-  "Młody Naukowiec",
-  "Kosmiczny Inżynier",
-  "Eksplorator AI",
 ] as const;
 
 // Mina robota-przewodnika dla każdego etapu misji.
@@ -111,20 +87,15 @@ const stageMoods: Record<ScanStage, MascotMood> = {
   error: "concerned",
 };
 
-const highFiveLines = [
-  "Piątka! 👋 Miło Cię widzieć, odkrywco!",
-  "Juhu! Gotowy na kosmiczną misję? 🚀",
-  "Ale masz moc! Kładziesz coś na skanerze? 🛰️",
-  "Jeszcze raz! Uwielbiam przybijać piątki. ✨",
-];
-
 /* Pierwszy kontakt z robotem: dziecko klika, robot odpowiada i sypią się iskry.
    Stan żyje w tym małym komponencie, więc klik nie przerenderowuje strony. */
 function HeroHighFive() {
+  const { t } = useLanguage();
+  const lines = t.ui.highFiveLines;
   const [lineIndex, setLineIndex] = useState<number | null>(null);
 
   const highFive = (event: React.MouseEvent<HTMLButtonElement>) => {
-    setLineIndex((current) => ((current ?? -1) + 1) % highFiveLines.length);
+    setLineIndex((current) => ((current ?? -1) + 1) % lines.length);
     const rect = event.currentTarget.getBoundingClientRect();
     confetti({
       particleCount: 28,
@@ -141,11 +112,11 @@ function HeroHighFive() {
     <div className="hero-high-five">
       <Mascot variant="hero" mood="welcome" />
       <button type="button" className="high-five-button" onClick={highFive}>
-        👋 Przybij piątkę!
+        {t.ui.highFiveBtn}
       </button>
       {lineIndex !== null && (
         <p key={lineIndex} className="high-five-line" role="status">
-          {highFiveLines[lineIndex]}
+          {lines[lineIndex % lines.length]}
         </p>
       )}
     </div>
@@ -161,20 +132,20 @@ function UnifiedTip({
   detail: string;
   hasCapturedImage: boolean;
 }) {
-  const fact = scienceFacts[stage];
+  const { t } = useLanguage();
+  const fact = t.scienceFacts[stage] ?? scienceFacts[stage];
 
   let bodyText = fact?.body;
   if (stage === "object_detected" && !hasCapturedImage) {
-    bodyText =
-      "Skaner zaraz automatycznie wykona zdjęcie i rozpocznie analizę.";
+    bodyText = t.ui.autoCaptureSoon;
   }
 
   return (
-    <aside className="companion-tip" aria-label="Wskazówka od robota">
+    <aside className="companion-tip" aria-label={t.ui.tipAria}>
       <Mascot mood={stageMoods[stage]} />
       <div className="unified-tip companion-bubble">
         <div className="unified-tip-header">
-          <p className="unified-tip-title">CZY WIEDZIAŁEŚ?</p>
+          <p className="unified-tip-title">{t.ui.didYouKnow}</p>
         </div>
         <div className="unified-tip-content">
           <p className="unified-tip-detail" aria-live="polite">
@@ -203,9 +174,14 @@ function FeatureHandoff() {
     if (passedRef.current) return;
     passedRef.current = true;
     setPassed(true);
-    void speak("Cechy wędrują dalej przez sieć. Świetnie!", "feature-handoff", {
-      replace: true,
-    });
+    void speak(
+      globalThis.__i18n?.ui.featureHandoffTts ??
+        "Cechy wędrują dalej przez sieć. Świetnie!",
+      "feature-handoff",
+      {
+        replace: true,
+      },
+    );
   }, []);
 
   return (
@@ -226,7 +202,8 @@ function StageFlashBanner({
   flashKey: number;
   isTransitioning: boolean;
 }) {
-  const meta = stageTransitions[stage];
+  const { t } = useLanguage();
+  const meta = t.stageTransitions[stage] ?? stageTransitions[stage];
   if (!meta) return null;
 
   return (
@@ -295,11 +272,12 @@ const FEATURE_MAP_MATRIX_VALUES = Array.from({ length: 48 }, (_, i) =>
 );
 
 function ActivationGridOverlay() {
+  const { t } = useLanguage();
   return (
     <div className="activation-overlay scientific-mode">
       <div className="scientific-header">
-        <p className="kicker">Głęboka Sieć Neuronowa</p>
-        <p className="sub">Proste cechy → kolejne warstwy → rozpoznanie</p>
+        <p className="kicker">{t.ui.deepNeuralNet}</p>
+        <p className="sub">{t.ui.deepNeuralSub}</p>
       </div>
 
       <svg
@@ -394,20 +372,15 @@ function ActivationGridOverlay() {
       </svg>
 
       <div className="matrix-rain">
-        <p>
-          Punkty reprezentują sztuczne neurony, a linie to wagi połączeń
-          synaptycznych.
-        </p>
-        <p>
-          Warstwy splotowe i gęste przekazują sygnał aż do wyliczenia decyzji
-          klasyfikatora.
-        </p>
+        <p>{t.ui.nnLine1}</p>
+        <p>{t.ui.nnLine2}</p>
       </div>
     </div>
   );
 }
 
 function GeminiOverlay({ imageUrl }: { imageUrl: string }) {
+  const { t } = useLanguage();
   return (
     <div className="gemini-overlay">
       <img src={imageUrl} alt="" />
@@ -420,7 +393,7 @@ function GeminiOverlay({ imageUrl }: { imageUrl: string }) {
           margin: "8px 0",
         }}
       ></div>
-      <p>Tworzę Kartę Odkrywcy...</p>
+      <p>{t.ui.creatingCard}</p>
     </div>
   );
 }
@@ -536,7 +509,8 @@ function CnnScannerOverlay({
 }
 
 export default function Scanner() {
-  const [serverStatus, setServerStatus] = useState("Łączenie…");
+  const { lang, setLang, t } = useLanguage();
+  const [serverChecked, setServerChecked] = useState(false);
   const [serverOk, setServerOk] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [processStage, setProcessStage] = useState<ScanStage>("idle");
@@ -549,7 +523,9 @@ export default function Scanner() {
   useEffect(() => {
     presentationRef.current?.focus({ preventScroll: true });
   }, [scanView, cardView, educationViewForStage]);
-  const [stageDetail, setStageDetail] = useState(stageMessages.idle);
+  const [stageDetail, setStageDetail] = useState(
+    () => t.stageMessages.idle ?? stageMessages.idle,
+  );
   const [result, setResult] = useState<ScanResult | null>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const featureMapCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -560,14 +536,14 @@ export default function Scanner() {
     offsetY: 0,
   });
   const [selectedModel, setSelectedModel] = useState("yolov8");
-  const [author, setAuthor] = useState("Odkrywca");
+  const [author, setAuthor] = useState(() => t.scanner.defaultAuthor);
   const [leaderboardPosition, setLeaderboardPosition] = useState<number | null>(
     null,
   );
   const [cardCountdown, setCardCountdown] = useState<number | null>(null);
-  const [shuffledHeatmapOptions, setShuffledHeatmapOptions] = useState([
-    ...heatmapQuizOptions,
-  ]);
+  const [shuffledHeatmapOptions, setShuffledHeatmapOptions] = useState<
+    { id: string; label: string }[]
+  >(() => [...t.scanner.heatmapQuizOptions]);
   const [stageFlashKey, setStageFlashKey] = useState(0);
   const [titlePopKey, setTitlePopKey] = useState(0);
   const [predictionInput, setPredictionInput] = useState("");
@@ -594,7 +570,7 @@ export default function Scanner() {
 
   const selectedModelRef = useRef("yolov8");
   const streamRef = useRef<MediaStream | null>(null);
-  const authorRef = useRef("Odkrywca");
+  const authorRef = useRef<string>(t.scanner.defaultAuthor);
   const hasStartedRef = useRef(false);
   const capturedImageRef = useRef<string | null>(null);
   const resultRef = useRef<ScanResult | null>(null);
@@ -702,7 +678,9 @@ export default function Scanner() {
     setHeatmapQuizFeedback("");
     setHeatmapQuizSubmitted(false);
     setShuffledHeatmapOptions(
-      [...heatmapQuizOptions].sort(() => Math.random() - 0.5),
+      [...(globalThis.__i18n?.scanner.heatmapQuizOptions ?? heatmapQuizOptions)].sort(
+        () => Math.random() - 0.5,
+      ),
     );
     setBonusXp(0);
     setActiveChallenge(null);
@@ -746,7 +724,8 @@ export default function Scanner() {
     setIsStageActive(true);
     setProcessStage("prediction");
     setStageDetail(
-      "Wpisz swój kosmiczny typ. AI analizuje zdjęcie samodzielnie!",
+      globalThis.__i18n?.scanner.waitPredictionDetail ??
+        "Wpisz swój kosmiczny typ. AI analizuje zdjęcie samodzielnie!",
     );
     bumpStageTransition("prediction");
 
@@ -783,13 +762,18 @@ export default function Scanner() {
       if (checkResult === "correct") {
         globalThis.__sfx?.playSuccess?.();
         addEducationBonus();
-        setPredictionFeedback("🎉 Super! AI też to zobaczyło! +25 XP");
+        setPredictionFeedback(
+          globalThis.__i18n?.scanner.predFeedbackCorrect ??
+            "🎉 Super! AI też to zobaczyło! +25 XP",
+        );
         return;
       }
       setPredictionFeedback(
         checkResult === "incorrect"
-          ? "🤖 AI zobaczyło coś innego!"
-          : "✨ Zobaczmy, co odkryło AI!",
+          ? (globalThis.__i18n?.scanner.predFeedbackIncorrect ??
+              "🤖 AI zobaczyło coś innego!")
+          : (globalThis.__i18n?.scanner.predFeedbackUnknown ??
+              "✨ Zobaczmy, co odkryło AI!"),
       );
     },
     [addEducationBonus],
@@ -802,10 +786,15 @@ export default function Scanner() {
     setHeatmapQuizFeedback("");
     setHeatmapQuizSubmitted(false);
     setShuffledHeatmapOptions(
-      [...heatmapQuizOptions].sort(() => Math.random() - 0.5),
+      [...(globalThis.__i18n?.scanner.heatmapQuizOptions ?? heatmapQuizOptions)].sort(
+        () => Math.random() - 0.5,
+      ),
     );
     setProcessStage("heatmap_quiz");
-    setStageDetail("Kolorowa mapa pokaże, na co patrzyła AI podczas decyzji.");
+    setStageDetail(
+      globalThis.__i18n?.scanner.waitHeatmapDetail ??
+        "Kolorowa mapa pokaże, na co patrzyła AI podczas decyzji.",
+    );
     bumpStageTransition("heatmap_quiz");
 
     return new Promise<void>((resolve) => {
@@ -827,19 +816,24 @@ export default function Scanner() {
         globalThis.__sfx?.playSuccess?.();
         addEducationBonus();
         setHeatmapQuizFeedback(
-          "🎉 Tak! Mapa pokazuje ważne miejsca obrazu. +25 XP",
+          globalThis.__i18n?.scanner.heatmapFeedbackCorrect ??
+            "🎉 Tak! Mapa pokazuje ważne miejsca obrazu. +25 XP",
         );
       } else {
         globalThis.__sfx?.playError?.();
         setHeatmapQuizFeedback(
-          "✨ Blisko! Mapa pokazuje miejsca ważne dla decyzji AI.",
+          globalThis.__i18n?.scanner.heatmapFeedbackWrong ??
+            "✨ Blisko! Mapa pokazuje miejsca ważne dla decyzji AI.",
         );
       }
 
       clearHeatmapQuizTimeout();
       const generation = flowGenerationRef.current;
       void speak(
-        isCorrect ? "Świetna odpowiedź." : "Dobra próba.",
+        isCorrect
+          ? (globalThis.__i18n?.scanner.heatmapTtsCorrect ??
+              "Świetna odpowiedź.")
+          : (globalThis.__i18n?.scanner.heatmapTtsWrong ?? "Dobra próba."),
         "heatmap-answer",
         { replace: true },
       );
@@ -869,11 +863,18 @@ export default function Scanner() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            artifact_name: artifact.name || "Tajemniczy Artefakt",
-            rarity: artifact.rarity || "Zwykły",
+            artifact_name:
+              artifact.name ||
+              (globalThis.__i18n?.scanner.fallbackArtifactName ??
+                "Tajemniczy Artefakt"),
+            rarity:
+              artifact.rarity ||
+              (globalThis.__i18n?.scanner.fallbackRarity ?? "Zwykły"),
             power: artifact.power || 10,
             xp: totalXp,
-            description: artifact.description || "Brak opisu",
+            description:
+              artifact.description ||
+              (globalThis.__i18n?.scanner.fallbackDescription ?? "Brak opisu"),
             author: authorName,
             raw_image_base64: imageData,
           }),
@@ -906,12 +907,12 @@ export default function Scanner() {
       try {
         const response = await fetch("/api/status");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const jsonRes = await response.json();
-        setServerStatus(jsonRes.status);
+        await response.json();
         setServerOk(true);
+        setServerChecked(true);
       } catch {
-        setServerStatus("Brak połączenia z serwerem");
         setServerOk(false);
+        setServerChecked(true);
       }
     };
     fetchServerStatus();
@@ -981,14 +982,17 @@ export default function Scanner() {
         await attachStream(stream);
         if (!cancelled && !isScanningRef.current && !capturedImageRef.current) {
           setProcessStage("waiting");
-          setStageDetail(stageMessages.waiting);
+          setStageDetail(
+            globalThis.__i18n?.stageMessages.waiting ?? stageMessages.waiting,
+          );
         }
       } catch (error) {
         if (cancelled) return;
         console.error("Nie udało się uruchomić kamery:", error);
         setProcessStage("error");
         setStageDetail(
-          "Nie udało się uruchomić kamery. Sprawdź uprawnienia przeglądarki.",
+          globalThis.__i18n?.scanner.cameraErrorDetail ??
+            "Nie udało się uruchomić kamery. Sprawdź uprawnienia przeglądarki.",
         );
       }
     };
@@ -1035,35 +1039,51 @@ export default function Scanner() {
           : processStage;
     speech.enterStage(scope);
     if (scope === "idle" || scope === "camera") return;
-    let line = ttsLines[processStage];
+    const activeTts = globalThis.__i18n?.ttsLines ?? ttsLines;
+    let line = activeTts[processStage];
     if (processStage === "object_detected" && capturedImage) {
-      line = ttsLines.prediction;
+      line = activeTts.prediction;
     }
     if (processStage === "yolo_result" && result) {
       const label = result.detections?.[0]?.label;
       const feedback =
         predictionResult === "correct"
-          ? "Brawo! Świetny typ. "
+          ? (globalThis.__i18n?.scanner.yoloTtsCorrectPrefix ??
+              "Brawo! Świetny typ. ")
           : predictionResult === "incorrect"
-            ? "Dobra próba. Sprawdźmy wynik. "
-            : "Sprawdźmy wynik. ";
+            ? (globalThis.__i18n?.scanner.yoloTtsIncorrectPrefix ??
+                "Dobra próba. Sprawdźmy wynik. ")
+            : (globalThis.__i18n?.scanner.yoloTtsNeutralPrefix ??
+                "Sprawdźmy wynik. ");
+      const isKnownLabel = Boolean(
+        label && label !== "Nieznany artefakt" && label !== "Unknown artifact",
+      );
       line =
-        label && label !== "Nieznany artefakt"
-          ? `${feedback}Sztuczna inteligencja rozpoznała: ${translateDetectionLabel(label)}. Jak myślisz, czy skaner zawsze ma rację?`
-          : "Model nie jest pewien, co znajduje się na zdjęciu. To też może się zdarzyć. Czy model zawsze ma rację?";
+        isKnownLabel && label
+          ? globalThis.__i18n
+            ? `${feedback}${globalThis.__i18n.scanner.yoloTtsRecognized(translateDetectionLabel(label))}`
+            : `${feedback}Sztuczna inteligencja rozpoznała: ${translateDetectionLabel(label)}. Jak myślisz, czy skaner zawsze ma rację?`
+          : (globalThis.__i18n?.scanner.yoloTtsUncertain ??
+              "Model nie jest pewien, co znajduje się na zdjęciu. To też może się zdarzyć. Czy model zawsze ma rację?");
     }
     if (processStage === "gradcam_result" && !result?.explanation_image) {
       line =
+        globalThis.__i18n?.scanner.gradcamUnavailableTts ??
         "Tym razem mapa ciepła nie jest dostępna. Za chwilę przejdziemy dalej.";
     }
     if (isStageActive === false) {
       const transitionLines: Partial<Record<ScanStage, string>> = {
-        scanning: ttsLines.scanning,
-        gradcam_result: "Mamy wynik. Teraz sprawdźmy mapę ciepła.",
+        scanning: activeTts.scanning,
+        gradcam_result:
+          globalThis.__i18n?.scanner.transitionGradcamTts ??
+          "Mamy wynik. Teraz sprawdźmy mapę ciepła.",
         activation_grid: result?.explanation_image
-          ? "Świetnie! Znalazłeś ważne cechy obrazu. Zobaczmy teraz, jak informacja wędruje dalej przez sieć."
-          : "Zobaczmy teraz, jak informacja wędruje przez kolejne warstwy sieci.",
+          ? (globalThis.__i18n?.scanner.transitionActivationWithMapTts ??
+              "Świetnie! Znalazłeś ważne cechy obrazu. Zobaczmy teraz, jak informacja wędruje dalej przez sieć.")
+          : (globalThis.__i18n?.scanner.transitionActivationNoMapTts ??
+              "Zobaczmy teraz, jak informacja wędruje przez kolejne warstwy sieci."),
         gemini_result:
+          globalThis.__i18n?.scanner.transitionGeminiTts ??
           "Analiza prawie zakończona. Został jeszcze jeden krok. Odróżnij fakt od fantazji.",
       };
       line =
@@ -1098,7 +1118,8 @@ export default function Scanner() {
   useEffect(() => {
     if (leaderboardPosition !== null) {
       void speak(
-        "Brawo! Misja zakończona. Możesz sprawdzić ranking albo rozpocząć kolejną misję.",
+        globalThis.__i18n?.scanner.missionCompleteTts ??
+          "Brawo! Misja zakończona. Możesz sprawdzić ranking albo rozpocząć kolejną misję.",
         "mission-complete",
         { replace: true },
       );
@@ -1113,13 +1134,16 @@ export default function Scanner() {
     resetEducationState();
     speech.enterStage("camera");
     void speak(
-      "Witaj, młody odkrywco! Misja rozpoczęta. Przygotuj przedmiot do skanowania.",
+      globalThis.__i18n?.scanner.missionStartTts ??
+        "Witaj, młody odkrywco! Misja rozpoczęta. Przygotuj przedmiot do skanowania.",
       "mission-start",
       { immediate: true, pauseAfterMs: 1100 },
     );
     setProcessStage("waiting");
     setHasStarted(true);
-    setStageDetail(stageMessages.waiting);
+    setStageDetail(
+      globalThis.__i18n?.stageMessages.waiting ?? stageMessages.waiting,
+    );
   };
 
   const resetScannerFlow = useCallback(() => {
@@ -1135,7 +1159,9 @@ export default function Scanner() {
     setResult(null);
     setImageMetrics({ scaleX: 1, scaleY: 1, offsetX: 0, offsetY: 0 });
     setProcessStage("idle");
-    setStageDetail(stageMessages.idle);
+    setStageDetail(
+      globalThis.__i18n?.stageMessages.idle ?? stageMessages.idle,
+    );
     setHasStarted(false);
 
     if (streamRef.current) {
@@ -1183,10 +1209,14 @@ export default function Scanner() {
     setProcessStage("object_detected");
     if (auto) {
       setStageDetail(
-        "Poczekaj na analizę... Sztuczna Inteligencja właśnie bada Twój artefakt!",
+        globalThis.__i18n?.scanner.autoCaptureDetail ??
+          "Poczekaj na analizę... Sztuczna Inteligencja właśnie bada Twój artefakt!",
       );
     } else {
-      setStageDetail("Obiekt został zeskanowany!");
+      setStageDetail(
+        globalThis.__i18n?.scanner.manualCaptureDetail ??
+          "Obiekt został zeskanowany!",
+      );
     }
     return imageData;
   }, []);
@@ -1195,7 +1225,10 @@ export default function Scanner() {
     async (imageDataRaw?: string) => {
       const targetImage = imageDataRaw || capturedImage;
       if (!targetImage) {
-        alert("Najpierw zrób zdjęcie skarbu");
+        alert(
+          globalThis.__i18n?.scanner.takePhotoFirstAlert ??
+            "Najpierw zrób zdjęcie skarbu",
+        );
         return;
       }
 
@@ -1247,7 +1280,8 @@ export default function Scanner() {
         setProcessStage("scanning");
         bumpStageTransition("scanning");
         setStageDetail(
-          "Rozpoczęliśmy analizę. Wybrany przez ciebie model skanera sprawdza zdjęcie.",
+          globalThis.__i18n?.scanner.scanningStartDetail ??
+            "Rozpoczęliśmy analizę. Wybrany przez ciebie model skanera sprawdza zdjęcie.",
         );
 
         const blob = await fetch(targetImage, {
@@ -1259,6 +1293,9 @@ export default function Scanner() {
         if (submittedPrediction) {
           formData.append("user_guess", submittedPrediction);
         }
+        if (globalThis.__i18n?.lang === "en") {
+          formData.append("lang", "en");
+        }
 
         const apiPromise = fetch(`/api/detect?model_name=${modelName}`, {
           method: "POST",
@@ -1268,11 +1305,16 @@ export default function Scanner() {
           .then(async (res) => {
             if (!res.ok)
               throw new Error(
-                `Analiza zdjęcia zakończyła się błędem HTTP ${res.status}.`,
+                globalThis.__i18n
+                  ? globalThis.__i18n.scanner.detectHttpError(res.status)
+                  : `Analiza zdjęcia zakończyła się błędem HTTP ${res.status}.`,
               );
             const data = (await res.json()) as ScanResult;
             if (!data || !Array.isArray(data.detections))
-              throw new Error("Odpowiedź skanera nie zawiera listy detekcji.");
+              throw new Error(
+                globalThis.__i18n?.scanner.detectMissingListError ??
+                  "Odpowiedź skanera nie zawiera listy detekcji.",
+              );
             return data;
           })
           .finally(() => {
@@ -1291,10 +1333,12 @@ export default function Scanner() {
             !controller.signal.aborted
           ) {
             setStageDetail(
-              "Analiza nadal trwa. Możesz rozwiązać zadanie i spokojnie poczekać na wynik.",
+              globalThis.__i18n?.scanner.analysisWaitDetail ??
+                "Analiza nadal trwa. Możesz rozwiązać zadanie i spokojnie poczekać na wynik.",
             );
             void speak(
-              "Jeszcze chwila. Trwa analiza zdjęcia i przygotowanie historii twojego artefaktu.",
+              globalThis.__i18n?.scanner.analysisWaitTts ??
+                "Jeszcze chwila. Trwa analiza zdjęcia i przygotowanie historii twojego artefaktu.",
               "analysis-wait",
             );
           }
@@ -1310,14 +1354,19 @@ export default function Scanner() {
         ]);
         if (apiResult.error) throw apiResult.error;
         const data = apiResult.data;
-        if (!data) throw new Error("Brak wyniku skanowania.");
+        if (!data)
+          throw new Error(
+            globalThis.__i18n?.scanner.noScanResultError ??
+              "Brak wyniku skanowania.",
+          );
         assertCurrent();
         setResult(data);
         scorePredictionAnswer(submittedPrediction, data);
 
         await transition(
           "yolo_result",
-          "Jak Sztuczna Inteligencja rozpoznaje twoje znalezisko?",
+          globalThis.__i18n?.scanner.yoloStageDetail ??
+            "Jak Sztuczna Inteligencja rozpoznaje twoje znalezisko?",
           scanStageDurationsMs.yoloResult,
         );
         assertCurrent();
@@ -1329,27 +1378,33 @@ export default function Scanner() {
         await transition(
           "gradcam_result",
           data.explanation_image
-            ? "Czym jest mapa ciepła? 🔥"
-            : "Skaner nie mógł utworzyć mapy ciepła..",
+            ? (globalThis.__i18n?.scanner.gradcamStageDetailOk ??
+                "Czym jest mapa ciepła? 🔥")
+            : (globalThis.__i18n?.scanner.gradcamStageDetailSkip ??
+                "Skaner nie mógł utworzyć mapy ciepła.."),
           gradcamDuration,
           Boolean(data.explanation_image),
         );
 
         await transition(
           "activation_grid",
-          "Jak Sztuczna Inteligencja myśli? 💡",
+          globalThis.__i18n?.scanner.activationStageDetail ??
+            "Jak Sztuczna Inteligencja myśli? 💡",
           scanStageDurationsMs.activationGrid,
         );
         await transition(
           "gemini_result",
-          "Jak modele językowe generują tekst?",
+          globalThis.__i18n?.scanner.geminiStageDetail ??
+            "Jak modele językowe generują tekst?",
           scanStageDurationsMs.geminiResult,
         );
         assertCurrent();
 
         if (data.artifact?.error) {
           setProcessStage("error");
-          setStageDetail(`Ups! ${data.artifact.error}`);
+          setStageDetail(
+            `${globalThis.__i18n?.scanner.artifactErrorPrefix ?? "Ups!"} ${data.artifact.error}`,
+          );
           return;
         }
 
@@ -1357,7 +1412,10 @@ export default function Scanner() {
           assertCurrent();
           setProcessStage("card_result");
           bumpStageTransition("card_result");
-          setStageDetail(stageMessages.card_result);
+          setStageDetail(
+            globalThis.__i18n?.stageMessages.card_result ??
+              stageMessages.card_result,
+          );
 
           // Scaled confetti by rarity
           const rarityLower = (data.artifact.rarity || "").toLowerCase();
@@ -1365,7 +1423,8 @@ export default function Scanner() {
             rarityLower.includes("legend") || rarityLower.includes("mitycz");
           const isEpic =
             rarityLower.includes("epi") || rarityLower.includes("bardzo rzadk");
-          const isRare = rarityLower.includes("rzadk");
+          const isRare =
+            rarityLower.includes("rzadk") || rarityLower.includes("rare");
 
           if (isLegendary) {
             // Legendary: massive multi-burst
@@ -1444,8 +1503,9 @@ export default function Scanner() {
         setProcessStage("error");
         setStageDetail(
           error instanceof Error
-            ? `Nie udało się ukończyć analizy: ${error.message}`
-            : "Nie udało się ukończyć analizy zdjęcia.",
+            ? `${globalThis.__i18n?.scanner.scanFailedPrefix ?? "Nie udało się ukończyć analizy:"} ${error.message}`
+            : (globalThis.__i18n?.scanner.scanFailedGeneric ??
+                "Nie udało się ukończyć analizy zdjęcia."),
         );
       } finally {
         clearTimeout(pendingMessageTimeout);
@@ -1593,7 +1653,9 @@ export default function Scanner() {
             if (remaining > 0) {
               setProcessStage("object_detected");
               setStageDetail(
-                `Nie dotykaj znaleziska — zdjęcie za ${remaining}s ⏳`,
+                globalThis.__i18n
+                  ? globalThis.__i18n.scanner.dontTouchCountdown(remaining)
+                  : `Nie dotykaj znaleziska — zdjęcie za ${remaining}s ⏳`,
               );
             } else {
               const newImageData = capturePhotoRef.current(true);
@@ -1607,7 +1669,8 @@ export default function Scanner() {
           } else if (!capturedImageRef.current && !resultRef.current) {
             setProcessStage("waiting");
             setStageDetail(
-              "Sztuczna inteligencja sama wykryje przedmiot położony na skanerze!",
+              globalThis.__i18n?.scanner.motionWaitingDetail ??
+                "Sztuczna inteligencja sama wykryje przedmiot położony na skanerze!",
             );
           }
         }
@@ -1626,6 +1689,33 @@ export default function Scanner() {
     };
   }, []);
 
+  const handleLanguageSelect = (nextLang: Language) => {
+    if (nextLang === lang || hasStarted) return;
+    setLang(nextLang);
+    const nextDict = translations[nextLang];
+    if (author === "Odkrywca" || author === "Explorer") {
+      setAuthor(nextDict.scanner.defaultAuthor);
+      authorRef.current = nextDict.scanner.defaultAuthor;
+    }
+    setShuffledHeatmapOptions(
+      [...nextDict.scanner.heatmapQuizOptions].sort(() => Math.random() - 0.5),
+    );
+    if (!hasStarted) {
+      setStageDetail(nextDict.stageMessages.idle);
+    }
+  };
+
+  const displayModels = yoloModels.map((m) => ({
+    ...m,
+    displayName: t.modelNames[m.id] ?? m.displayName,
+  }));
+
+  const serverStatusLabel = !serverChecked
+    ? t.ui.serverConnecting
+    : serverOk
+      ? t.ui.serverConnected
+      : t.ui.serverDisconnected;
+
   return (
     <main className="cosmic-shell">
       <div className="stars-layer" aria-hidden="true" />
@@ -1643,15 +1733,15 @@ export default function Scanner() {
         <div className="global-header-brand">
           <img
             src={usLogo}
-            alt="Logo Uniwersytetu Śląskiego"
+            alt={globalThis.__i18n?.ui.headerLogoAlt ?? "Logo Uniwersytetu Śląskiego"}
             className="header-logo"
           />
-          <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
+          <h2>{globalThis.__i18n?.ui.headerBrand ?? "UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI"}</h2>
         </div>
         <div className="header-actions">
           <AuthorsNotice />
           <Link to="/leaderboard" className="header-nav-pill">
-            🏆 Ranking Odkrywców
+            {globalThis.__i18n?.ui.headerRanking ?? "🏆 Ranking Odkrywców"}
           </Link>
         </div>
       </header>
@@ -1674,13 +1764,35 @@ export default function Scanner() {
           <div className="start-content glass-panel">
             <HeroHighFive />
             <div className="start-introduction">
-              <p className="cosmic-kicker">Skaner AI · Festiwal Nauki</p>
-              <h1>Kosmiczna misja małych odkrywców</h1>
-              <p className="stage-copy">{stageCopy.start}</p>
-              <div className="mission-preview" aria-label="Plan misji">
-                <span>01 · Zrób obserwację</span>
-                <span>02 · Poznaj AI</span>
-                <span>03 · Odkryj artefakt</span>
+              <p className="cosmic-kicker">{t.ui.startKicker}</p>
+              <div
+                className="lang-switcher"
+                role="group"
+                aria-label={t.ui.langGroupLabel}
+              >
+                <button
+                  type="button"
+                  className={`lang-pill ${lang === "pl" ? "is-active" : ""}`}
+                  aria-pressed={lang === "pl"}
+                  onClick={() => handleLanguageSelect("pl")}
+                >
+                  🇵🇱 Polski
+                </button>
+                <button
+                  type="button"
+                  className={`lang-pill ${lang === "en" ? "is-active" : ""}`}
+                  aria-pressed={lang === "en"}
+                  onClick={() => handleLanguageSelect("en")}
+                >
+                  🇬🇧 English
+                </button>
+              </div>
+              <h1>{t.ui.startTitle}</h1>
+              <p className="stage-copy">{t.stageCopy.start}</p>
+              <div className="mission-preview" aria-label={t.ui.missionPlanAria}>
+                <span>{t.ui.missionPlan1}</span>
+                <span>{t.ui.missionPlan2}</span>
+                <span>{t.ui.missionPlan3}</span>
               </div>
               <div className="start-actions">
                 <button
@@ -1688,16 +1800,16 @@ export default function Scanner() {
                   onClick={startMission}
                   className="primary-button giant-button"
                 >
-                  Start misji
+                  {t.ui.startMissionBtn}
                 </button>
                 <Link
                   to="/leaderboard"
                   className="leaderboard-cta-button giant-button"
                 >
-                  🏆 Zobacz Ranking
+                  {t.ui.viewRankingBtn}
                 </Link>
                 <span className={`server-pill ${serverOk ? "" : "is-error"}`}>
-                  {serverStatus}
+                  {serverStatusLabel}
                 </span>
               </div>
             </div>
@@ -1707,8 +1819,8 @@ export default function Scanner() {
       ) : (
         <section className={`cosmic-stage mission-stage ${screenMode}-stage`}>
           {missionStepIndex >= 0 && (
-            <nav className="mission-rail" aria-label="Etapy misji">
-              {missionSteps.map((step, index) => (
+            <nav className="mission-rail" aria-label={t.ui.missionRailAria}>
+              {t.missionSteps.map((step, index) => (
                 <div
                   key={step.label}
                   aria-current={index === missionStepIndex ? "step" : undefined}
@@ -1732,7 +1844,7 @@ export default function Scanner() {
                 <div className="mascot-success">
                   <Mascot mood="celebrating" />
                   <p>
-                    Misja zakończona!<small>Świetna robota, odkrywco.</small>
+                    {t.ui.missionDoneTitle}<small>{t.ui.missionDoneSub}</small>
                   </p>
                 </div>
               )}
@@ -1742,22 +1854,22 @@ export default function Scanner() {
                     <>
                   {missionStepIndex >= 0 && (
                     <p className="cosmic-kicker">
-                      Etap {missionStepIndex + 1} ·{" "}
-                      {missionSteps[Math.max(0, missionStepIndex)]?.emoji}{" "}
-                      {missionSteps[Math.max(0, missionStepIndex)]?.label}
+                      {t.ui.stagePrefix} {missionStepIndex + 1} ·{" "}
+                      {t.missionSteps[Math.max(0, missionStepIndex)]?.emoji}{" "}
+                      {t.missionSteps[Math.max(0, missionStepIndex)]?.label}
                     </p>
                   )}
                   {missionStepIndex === -1 && processStage !== "idle" && (
                     <p className="cosmic-kicker">
-                      Etap 0 · 👁️ Oczekuję na przedmiot
+                      {t.ui.stageZeroWaiting}
                     </p>
                   )}
                   <h1 key={titlePopKey} className="is-transitioning">
-                    {stageMessages[processStage]}
+                    {t.stageMessages[processStage]}
                   </h1>
                   {processStage !== "idle" && (
                     <p className="stage-copy">
-                      {stageSubtitle[processStage] || stageCopy[screenMode]}
+                      {t.stageSubtitle[processStage] || t.stageCopy[screenMode]}
                     </p>
                   )}
 
@@ -1774,7 +1886,7 @@ export default function Scanner() {
 
                   {processStage === "scanning" && (
                     <div hidden={scanView !== "map"} className="feature-map-panel is-in-panel">
-                      <p className="feature-map-label">Mapa Cech</p>
+                      <p className="feature-map-label">{t.ui.featureMapLabel}</p>
                       <div className="feature-map-wrapper">
                         <canvas
                           ref={featureMapCanvasRef}
@@ -1802,14 +1914,14 @@ export default function Scanner() {
                         setMapWasOpened(true);
                         setScanView(scanView === "intro" ? "map" : "intro");
                       }}>
-                        {scanView === "intro" ? "Dalej — zobacz pełną mapę cech" : "Wróć do opisu skanowania"}
+                        {scanView === "intro" ? t.ui.seeFullFeatureMap : t.ui.backToScanDesc}
                       </button>
                     </div>
                   )}
                   {isEducationStage && showStageIntroduction && (
                     <div className="presentation-actions">
                       <button type="button" className="primary-button" onClick={() => setEducationViewForStage(processStage)}>
-                        Dalej — pytanie
+                        {t.ui.nextQuestionBtn}
                       </button>
                     </div>
                   )}
@@ -1819,19 +1931,19 @@ export default function Scanner() {
               {screenMode === "prepare" && (
                 <div className="scanner-controls">
                   <label>
-                    Model Skanera
+                    {t.ui.scannerModelLabel}
                     <select
                       value={selectedModel}
                       onChange={handleModelChange}
                       disabled={processStage === "scanning"}
                     >
-                      {yoloModels.map((model) => (
+                      {displayModels.map((model) => (
                         <option key={model.id} value={model.id}>{model.displayName}</option>
                       ))}
                     </select>
                   </label>
                   <div className="inline-flex flex-col gap-4">
-                    <label>Akcja ręczna</label>
+                    <label>{t.ui.manualActionLabel}</label>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -1839,7 +1951,7 @@ export default function Scanner() {
                         disabled={processStage === "scanning"}
                         className="secondary-button"
                       >
-                        Zrób zdjęcie
+                        {t.ui.takePhotoBtn}
                       </button>
                       <button
                         type="button"
@@ -1847,7 +1959,7 @@ export default function Scanner() {
                         disabled={processStage === "scanning"}
                         className="primary-button"
                       >
-                        Uruchom Skaner AI
+                        {t.ui.runScannerBtn}
                       </button>
                     </div>
                   </div>
@@ -1865,17 +1977,17 @@ export default function Scanner() {
                         🤖
                       </div>
                       <label htmlFor="prediction-input">
-                        Jak myślisz, co widzi sztuczna inteligencja?
+                        {t.ui.predictionLabel}
                       </label>
                       <p className="prediction-quick-hint">
-                        Wybierz jeden z popularnych obiektów lub wpisz własny:
+                        {t.ui.predictionQuickHint}
                       </p>
                       <div
                         className="prediction-quick-options"
                         role="group"
-                        aria-label="Szybki wybór obiektu"
+                        aria-label={t.ui.predictionQuickAria}
                       >
-                        {PREDICTION_SUGGESTIONS.map((item) => (
+                        {t.scanner.predictionSuggestions.map((item) => (
                           <button
                             key={item.id}
                             type="button"
@@ -1903,7 +2015,7 @@ export default function Scanner() {
                         onChange={(event) =>
                           setPredictionInput(event.target.value)
                         }
-                        placeholder="lub wpisz ręcznie np. myszka, telefon, pilot..."
+                        placeholder={t.ui.predictionPlaceholder}
                         disabled={predictionSubmitted}
                         autoComplete="off"
                       />
@@ -1912,18 +2024,18 @@ export default function Scanner() {
                         className="primary-button giant-button"
                         disabled={!canSubmitPrediction}
                       >
-                        Sprawdźmy! 🚀
+                        {t.ui.predictionSubmitBtn}
                       </button>
                     </form>
                   )}
 
                   {showYoloBoxes && (
                     <div className="result-card is-visible">
-                      <p className="result-kicker">🎯 Rozpoznane Artefakty</p>
+                      <p className="result-kicker">{t.ui.detectedArtifactsKicker}</p>
                       <ul className="detection-list">
                         {result?.detections?.map((det, index) => (
                           <li key={`${det.label}-${index}`}>
-                            {translateDetectionLabel(det.label)}{" "}
+                            {translateDetectionLabel(det.label, lang)}{" "}
                             <span>{Math.round(det.confidence * 100)}%</span>
                           </li>
                         ))}
@@ -1933,7 +2045,7 @@ export default function Scanner() {
                           className={`quiz-feedback ${predictionResult === "correct" ? "is-correct" : ""}`}
                         >
                           {predictionAnswer && (
-                            <span>Twój typ: {predictionAnswer}</span>
+                            <span>{t.ui.yourGuessPrefix} {predictionAnswer}</span>
                           )}
                           <strong>{predictionFeedback}</strong>
                         </div>
@@ -1943,10 +2055,10 @@ export default function Scanner() {
 
                   {showYoloFeedback && !showYoloBoxes && (
                     <div className="result-card is-visible">
-                      <p className="result-kicker">🎯 Rozpoznane Artefakty</p>
+                      <p className="result-kicker">{t.ui.detectedArtifactsKicker}</p>
                       <div className="quiz-feedback">
                         {predictionAnswer && (
-                          <span>Twój typ: {predictionAnswer}</span>
+                          <span>{t.ui.yourGuessPrefix} {predictionAnswer}</span>
                         )}
                         <strong>{predictionFeedback}</strong>
                       </div>
@@ -1963,7 +2075,7 @@ export default function Scanner() {
                       <div
                         className="heatmap-quiz-options"
                         role="group"
-                        aria-label="Pytanie o mapę cieplną AI"
+                        aria-label={t.ui.heatmapQuizAria}
                       >
                         {shuffledHeatmapOptions.map((option) => {
                           const isSelected =
@@ -2018,16 +2130,16 @@ export default function Scanner() {
                 >
                   {cardView === "details" && (
                     <>
-                  <p className="storybook-kicker">Misja zakończona 🏆</p>
+                  <p className="storybook-kicker">{t.ui.cardMissionDoneKicker}</p>
                   <h2>{result?.artifact?.name}</h2>
                   <p className="storybook-rarity">
-                    Klasa: {result?.artifact?.rarity}
+                    {t.ui.cardClassPrefix} {result?.artifact?.rarity}
                   </p>
 
                   <div className="storybook-details">
-                    <p className="storybook-detail-label">Magiczna moc</p>
+                    <p className="storybook-detail-label">{t.ui.cardMagicPowerLabel}</p>
                     <p>{result?.artifact?.power}</p>
-                    <p className="storybook-detail-label">Opis</p>
+                    <p className="storybook-detail-label">{t.ui.cardDescLabel}</p>
                     <p className="storybook-description">
                       {result?.artifact?.description}
                     </p>
@@ -2036,7 +2148,7 @@ export default function Scanner() {
                   <div className="storybook-xp-chip">+{cardBaseXp} XP</div>
                       <div className="presentation-actions">
                         <button type="button" className="primary-button" onClick={() => setCardView("save")}>
-                          Dalej — zapisz odkrycie
+                          {t.ui.nextSaveDiscoveryBtn}
                         </button>
                       </div>
                     </>
@@ -2046,7 +2158,7 @@ export default function Scanner() {
                     <>
                       <div className="presentation-actions">
                         <button type="button" className="secondary-button" onClick={() => setCardView("details")}>
-                          Wróć do Karty Odkrywcy
+                          {t.ui.backToCardBtn}
                         </button>
                       </div>
                   {leaderboardPosition === null ? (
@@ -2054,7 +2166,7 @@ export default function Scanner() {
                       className="author-input-section storybook-card rarity-legendary"
                       style={{ marginTop: "24px", padding: "16px" }}
                     >
-                      <p className="storybook-kicker">🏆 Nagroda Odkrywcy!</p>
+                      <p className="storybook-kicker">{t.ui.explorerRewardKicker}</p>
                       <label
                         style={{
                           display: "block",
@@ -2063,40 +2175,32 @@ export default function Scanner() {
                           fontWeight: "bold",
                         }}
                       >
-                        Zapisz swoje znalezisko w dzienniku pokładowym i wejdź
-                        do rankingu!
+                        {t.ui.savePromptLabel}
                       </label>
                       <div
                         className="xp-summary"
-                        aria-label="Podsumowanie punktów XP"
+                        aria-label={t.ui.xpSummaryAria}
                       >
-                        <span>Karta: +{cardBaseXp} XP</span>
-                        <span>Bonus: +{bonusXp} XP</span>
-                        <strong>Razem: +{cardTotalXp} XP</strong>
+                        <span>{t.ui.xpCardPrefix} +{cardBaseXp} XP</span>
+                        <span>{t.ui.xpBonusPrefix} +{bonusXp} XP</span>
+                        <strong>{t.ui.xpTotalPrefix} +{cardTotalXp} XP</strong>
                       </div>
                       <div className="nickname-generator-row">
                         <button
                           type="button"
                           className="nickname-random-btn"
                           onClick={() => {
+                            const nicks = t.scanner.scientificNicknames;
                             const randomNick =
-                              SCIENTIFIC_NICKNAMES[
-                                Math.floor(
-                                  Math.random() * SCIENTIFIC_NICKNAMES.length,
-                                )
-                              ];
+                              nicks[Math.floor(Math.random() * nicks.length)];
                             setAuthor(randomNick);
                             authorRef.current = randomNick;
                           }}
                         >
-                          🎲 Losuj ksywkę badacza
+                          {t.ui.randomNicknameBtn}
                         </button>
                         <div className="nickname-quick-presets">
-                          {[
-                            "🚀 Odkrywca ŚFN",
-                            "🧠 Badacz AI",
-                            "🔬 Młody Naukowiec",
-                          ].map((nick) => (
+                          {t.scanner.nicknamePresets.map((nick) => (
                             <button
                               key={nick}
                               type="button"
@@ -2114,7 +2218,7 @@ export default function Scanner() {
                       <input
                         value={author}
                         onChange={handleAuthorChange}
-                        placeholder="lub wpisz swój pseudonim..."
+                        placeholder={t.ui.nicknamePlaceholder}
                         style={{
                           padding: "12px",
                           width: "100%",
@@ -2137,21 +2241,21 @@ export default function Scanner() {
                             "linear-gradient(90deg, #ffd700, #ff8c00)",
                         }}
                       >
-                        🚀 Potwierdź wpis do Dziennika i wejdź do Rankingu
+                        {t.ui.confirmLeaderboardBtn}
                       </button>
                       <div className="card-bottom-actions">
                         <button
                           onClick={resetScannerFlow}
                           className="secondary-button"
                         >
-                          Pomiń i skanuj dalej
+                          {t.ui.skipAndScanBtn}
                         </button>
                         <Link
                           to="/leaderboard?from=scan"
                           onClick={handleCardRankingNavigation}
                           className="leaderboard-cta-button"
                         >
-                          🏆 Zobacz Ranking
+                          {t.ui.viewRankingBtn}
                         </Link>
                       </div>
                     </div>
@@ -2160,35 +2264,34 @@ export default function Scanner() {
                       className="storybook-ranking storybook-card rarity-epic"
                       style={{ marginTop: "24px" }}
                     >
-                      <p className="storybook-kicker">🌟 Kosmiczny Awans!</p>
+                      <p className="storybook-kicker">{t.ui.cosmicPromotionKicker}</p>
                       <div
                         className="xp-summary"
-                        aria-label="Podsumowanie punktów XP"
+                        aria-label={t.ui.xpSummaryAria}
                       >
-                        <span>Karta: +{cardBaseXp} XP</span>
-                        <span>Bonus: +{bonusXp} XP</span>
-                        <strong>Razem: +{cardTotalXp} XP</strong>
+                        <span>{t.ui.xpCardPrefix} +{cardBaseXp} XP</span>
+                        <span>{t.ui.xpBonusPrefix} +{bonusXp} XP</span>
+                        <strong>{t.ui.xpTotalPrefix} +{cardTotalXp} XP</strong>
                       </div>
                       <p style={{ fontSize: "1.2rem", marginBottom: "8px" }}>
-                        Wskakujesz na <strong>#{leaderboardPosition}</strong>{" "}
-                        miejsce w rankingu kosmicznym!
+                        {t.ui.rankJumpPrefix} <strong>#{leaderboardPosition}</strong>{" "}
+                        {t.ui.rankJumpSuffix}
                       </p>
                       <p className="ranking-next-prompt">
-                        🧭 Twoje zdjęcie i karta są już na tablicy rekordów! Co
-                        chcesz zrobić teraz?
+                        {t.ui.rankingNextPrompt}
                       </p>
                       <div className="ranking-complete-actions">
                         <Link
                           to="/leaderboard?from=scan"
                           className="leaderboard-cta-button giant-button"
                         >
-                          🏆 Zobacz swój skarb w Rankingu!
+                          {t.ui.seeTreasureInRankingBtn}
                         </Link>
                         <button
                           onClick={resetScannerFlow}
                           className="primary-button giant-button"
                         >
-                          🚀 Skanuj kolejny skarb!
+                          {t.ui.scanNextTreasureBtn}
                         </button>
                       </div>
                     </div>
@@ -2198,7 +2301,7 @@ export default function Scanner() {
 
                   {cardCountdown !== null && (
                     <p className="card-countdown">
-                      ⏱️ Następny skan za {Math.floor(cardCountdown / 60)}:
+                      {t.ui.nextScanCountdownPrefix} {Math.floor(cardCountdown / 60)}:
                       {String(cardCountdown % 60).padStart(2, "0")}
                     </p>
                   )}
@@ -2207,16 +2310,14 @@ export default function Scanner() {
 
               {screenMode === "card" && !showCardResult && (
                 <article className="storybook-card rarity-common">
-                  <p className="storybook-kicker">Skan Zakończony 🕵️</p>
-                  <h2>Pusty Obszar</h2>
-                  <p className="storybook-rarity">Klasa: Zwykły</p>
+                  <p className="storybook-kicker">{t.ui.emptyScanKicker}</p>
+                  <h2>{t.ui.emptyAreaTitle}</h2>
+                  <p className="storybook-rarity">{t.ui.emptyAreaClass}</p>
 
                   <div className="storybook-details">
-                    <p className="storybook-detail-label">Opowieść</p>
+                    <p className="storybook-detail-label">{t.ui.emptyAreaStoryLabel}</p>
                     <p className="storybook-description">
-                      Mózg maszyny niczego tu nie rozpoznał. Spróbuj położyć
-                      obiekt wyraźniej na środku lub popraw oświetlenie, by
-                      pomóc AI dostrzec kształty!
+                      {t.ui.emptyAreaDesc}
                     </p>
                   </div>
 
@@ -2228,13 +2329,13 @@ export default function Scanner() {
                       onClick={resetScannerFlow}
                       className="primary-button giant-button"
                     >
-                      Spróbuj ponownie
+                      {t.ui.tryAgainBtn}
                     </button>
                     <Link
                       to="/leaderboard"
                       className="leaderboard-cta-button giant-button"
                     >
-                      🏆 Zobacz Ranking Odkrywców
+                      {t.ui.viewExplorerRankingBtn}
                     </Link>
                   </div>
                 </article>
@@ -2242,7 +2343,7 @@ export default function Scanner() {
 
               {screenMode === "error" && (
                 <div className="error-card">
-                  <h3>Misja przerwana</h3>
+                  <h3>{t.ui.missionAbortedTitle}</h3>
                   <p>{stageDetail}</p>
                 </div>
               )}
@@ -2275,7 +2376,7 @@ export default function Scanner() {
                 <img
                   ref={imageRef}
                   src={capturedImage ?? ""}
-                  alt="Zdjęcie skarbu w skanerze"
+                  alt={t.ui.capturedImgAlt}
                   className="camera-feed captured-feed"
                 />
               )}
@@ -2296,10 +2397,10 @@ export default function Scanner() {
 
               {showGradcamHeatmap && (
                 <div className="heatmap-overlay is-dedicated">
-                  <p>🔥 Mapa ciepła Grad-CAM — tu AI patrzyło!</p>
+                  <p>{t.ui.gradcamOverlayCaption}</p>
                   <img
                     src={result?.explanation_image ?? ""}
-                    alt="Heatmapa Grad-CAM"
+                    alt={t.ui.gradcamImgAlt}
                     className="gradcam-image"
                   />
                 </div>
@@ -2324,7 +2425,7 @@ export default function Scanner() {
                     }}
                   >
                     <div className="detection-label">
-                      {translateDetectionLabel(det.label)}{" "}
+                      {translateDetectionLabel(det.label, lang)}{" "}
                       {Math.round(det.confidence * 100)}%
                     </div>
                   </div>

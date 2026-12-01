@@ -7,6 +7,8 @@ import Mascot from "../components/Mascot";
 import AuthorsNotice from "../components/AuthorsNotice";
 import { playMagic, playPop } from "../utils/sfx";
 import { speech } from "../utils/tts";
+import { softenArtifactWords } from "../utils/scanner";
+import { useLanguage } from "../utils/i18n";
 
 type LeaderboardItem = {
   id: number | string;
@@ -24,19 +26,9 @@ type LeaderboardResponse = {
   recent_artifacts?: LeaderboardItem[];
 };
 
-const softenArtifactWords = (value?: string | number | null) =>
-  String(value ?? "")
-    .replace(/\bartefaktami\b/gi, "kosmicznymi znaleziskami")
-    .replace(/\bartefaktach\b/gi, "kosmicznych znaleziskach")
-    .replace(/\bartefaktów\b/gi, "kosmicznych znalezisk")
-    .replace(/\bartefaktu\b/gi, "kosmicznego znaleziska")
-    .replace(/\bartefaktem\b/gi, "kosmicznym znaleziskiem")
-    .replace(/\bartefakty\b/gi, "kosmiczne znaleziska")
-    .replace(/\bartefakt\b/gi, "kosmiczne znalezisko")
-    .replace(/\bartifacts\b/gi, "kosmiczne znaleziska")
-    .replace(/\bartifact\b/gi, "kosmiczne znalezisko");
-
 export default function Ranking() {
+  const { t } = useLanguage();
+  const lb = t.leaderboard;
   const [artifacts, setArtifacts] = useState<LeaderboardItem[]>([]);
   const [selectedArtifact, setSelectedArtifact] =
     useState<LeaderboardItem | null>(null);
@@ -91,11 +83,14 @@ export default function Ranking() {
 
   const getRarityBadge = (rarity: string) => {
     const r = rarity.toLowerCase();
-    if (r.includes("pospolity") || r.includes("zwykły"))
+    if (r.includes("pospolity") || r.includes("zwykły") || r.includes("common"))
       return "rarity-badge rarity-common";
-    if (r.includes("rzadki")) return "rarity-badge rarity-rare";
-    if (r.includes("epicki")) return "rarity-badge rarity-epic";
-    if (r.includes("legendarny")) return "rarity-badge rarity-legendary";
+    if (r.includes("rzadki") || r.includes("rare"))
+      return "rarity-badge rarity-rare";
+    if (r.includes("epicki") || r.includes("epic"))
+      return "rarity-badge rarity-epic";
+    if (r.includes("legendarny") || r.includes("legendary"))
+      return "rarity-badge rarity-legendary";
     return "rarity-badge rarity-cosmic";
   };
 
@@ -149,15 +144,15 @@ export default function Ranking() {
         <div className="global-header-brand">
           <img
             src={usLogo}
-            alt="Logo Uniwersytetu Śląskiego"
+            alt={t.ui.headerLogoAlt}
             className="header-logo"
           />
-          <h2>UNIWERSYTET ŚLĄSKI 2026 - PROJEKT SKANER AI</h2>
+          <h2>{t.ui.headerBrand}</h2>
         </div>
         <div className="header-actions">
           <AuthorsNotice />
           <Link to="/" className="header-nav-pill is-back">
-            🚀 Wróć do skanera
+            {t.ui.headerBackToScanner}
           </Link>
         </div>
       </header>
@@ -165,21 +160,21 @@ export default function Ranking() {
       <div className="leaderboard-content">
         <section className="leaderboard-hero glass-panel">
           <div className="leaderboard-hero-copy">
-            <h1>🏆 Ranking Odkrywców</h1>
+            <h1>{lb.heroTitle}</h1>
             <p>
-              Tutaj trafiają wszystkie zeskanowane skarby i Karty Odkrywców!{" "}
-              <strong>Kliknij dowolną kartę poniżej</strong>, aby zobaczyć jej
-              zdjęcie oraz opis, albo wróć do skanera i zbadaj własny przedmiot!
+              {lb.heroLeadBefore}
+              <strong>{lb.heroLeadStrong}</strong>
+              {lb.heroLeadAfter}
             </p>
           </div>
 
           <div className="leaderboard-hero-actions">
             <div className="discovery-counter">
               <strong>{artifacts.length}</strong>
-              <small>Odkrytych skarbów</small>
+              <small>{lb.discoveredLabel}</small>
             </div>
             <Link to="/" className="primary-button giant-button">
-              🚀 Skanuj nowy przedmiot!
+              {lb.scanNewBtn}
             </Link>
           </div>
         </section>
@@ -187,28 +182,21 @@ export default function Ranking() {
         {artifacts.length === 0 ? (
           <div className="empty-orbit glass-panel">
             <Mascot variant="ranking" mood="welcome" />
-            <h2>Tablica rekordów czeka na pierwszego odkrywcę!</h2>
-            <p>
-              Jeszcze nikt nie zapisał swojego znaleziska. Wróć do skanera,
-              połóż ciekawy przedmiot pod kamerą i zajmij pierwsze miejsce na
-              podium!
-            </p>
+            <h2>{lb.emptyTitle}</h2>
+            <p>{lb.emptyCopy}</p>
             <Link
               to="/"
               className="primary-button giant-button"
               style={{ marginTop: "12px" }}
             >
-              🚀 Rozpocznij pierwsze skanowanie!
+              {lb.startFirstScanBtn}
             </Link>
           </div>
         ) : (
-          <section className="leaderboard-grid" aria-label="Ranking Odkrywców">
+          <section className="leaderboard-grid" aria-label={lb.gridAria}>
             <div className="leaderboard-section-header">
-              <h2>👑 Podium Najlepszych Odkrywców</h2>
-              <p>
-                Trzy najwyżej punktowane odkrycia. Dotknij karty, aby przeczytać
-                jej historię!
-              </p>
+              <h2>{lb.podiumTitle}</h2>
+              <p>{lb.podiumSub}</p>
             </div>
 
             <div className="leaderboard-podium">
@@ -226,7 +214,7 @@ export default function Ranking() {
                   >
                     {isUserHighlight && (
                       <div className="user-highlight-banner">
-                        🎯 Twój zeskanowany skarb!
+                        {lb.userHighlightBanner}
                       </div>
                     )}
                     <div className="leaderboard-rank">
@@ -235,7 +223,9 @@ export default function Ranking() {
                         {index === 1 && "🥈 "}
                         {index === 2 && "🥉 "}#{index + 1}
                       </span>
-                      {item.id === newestArtifactId && <strong>🌟 Nowe!</strong>}
+                      {item.id === newestArtifactId && (
+                        <strong>{lb.newBadge}</strong>
+                      )}
                     </div>
 
                     <div className="leaderboard-image">
@@ -245,20 +235,22 @@ export default function Ranking() {
                           alt={softenArtifactWords(item.artifact_name)}
                         />
                       ) : (
-                        <span>Brak zdjęcia</span>
+                        <span>{lb.noPhoto}</span>
                       )}
                     </div>
 
                     <div className="leaderboard-info">
                       <h3>{softenArtifactWords(item.artifact_name)}</h3>
                       <p>
-                        Odkrywca:{" "}
+                        {lb.explorerPrefix}{" "}
                         <strong>
-                          {softenArtifactWords(item.author || "Anonim")}
+                          {softenArtifactWords(
+                            item.author || lb.anonymousExplorer,
+                          )}
                         </strong>
                       </p>
                       <small>
-                        {new Date(item.timestamp).toLocaleString("pl-PL")}
+                        {new Date(item.timestamp).toLocaleString(lb.locale)}
                       </small>
                     </div>
 
@@ -268,7 +260,7 @@ export default function Ranking() {
                       </span>
                       <strong>+{item.xp} XP</strong>
                       <span className="leaderboard-card-hint">
-                        🔍 Kliknij, aby otworzyć kartę
+                        {lb.clickCardHint}
                       </span>
                     </div>
                   </button>
@@ -279,13 +271,8 @@ export default function Ranking() {
             {sortedArtifacts.length > 3 && (
               <div className="leaderboard-gallery-section">
                 <div className="leaderboard-section-header">
-                  <h2>
-                    🌌 Galeria Wszystkich Znalezisk (
-                    {sortedArtifacts.length - 3})
-                  </h2>
-                  <p>
-                    Wszystkie przedmioty zbadane przez uczestników festiwalu:
-                  </p>
+                  <h2>{lb.galleryTitle(sortedArtifacts.length - 3)}</h2>
+                  <p>{lb.gallerySub}</p>
                 </div>
 
                 <div className="leaderboard-gallery">
@@ -303,13 +290,13 @@ export default function Ranking() {
                       >
                         {isUserHighlight && (
                           <div className="user-highlight-banner">
-                            🎯 Twój zeskanowany skarb!
+                            {lb.userHighlightBanner}
                           </div>
                         )}
                         <div className="leaderboard-rank">
                           <span>#{index + 4}</span>
                           {item.id === newestArtifactId && (
-                            <strong>🌟 Nowe!</strong>
+                            <strong>{lb.newBadge}</strong>
                           )}
                         </div>
 
@@ -320,20 +307,22 @@ export default function Ranking() {
                               alt={softenArtifactWords(item.artifact_name)}
                             />
                           ) : (
-                            <span>Brak zdjęcia</span>
+                            <span>{lb.noPhoto}</span>
                           )}
                         </div>
 
                         <div className="leaderboard-info">
                           <h3>{softenArtifactWords(item.artifact_name)}</h3>
                           <p>
-                            Odkrywca:{" "}
+                            {lb.explorerPrefix}{" "}
                             <strong>
-                              {softenArtifactWords(item.author || "Anonim")}
+                              {softenArtifactWords(
+                                item.author || lb.anonymousExplorer,
+                              )}
                             </strong>
                           </p>
                           <small>
-                            {new Date(item.timestamp).toLocaleString("pl-PL")}
+                            {new Date(item.timestamp).toLocaleString(lb.locale)}
                           </small>
                         </div>
 
@@ -343,7 +332,7 @@ export default function Ranking() {
                           </span>
                           <strong>+{item.xp} XP</strong>
                           <span className="leaderboard-card-hint">
-                            🔍 Kliknij, aby otworzyć kartę
+                            {lb.clickCardHint}
                           </span>
                         </div>
                       </button>
@@ -355,14 +344,11 @@ export default function Ranking() {
 
             <div className="leaderboard-bottom-cta glass-panel">
               <div>
-                <h3>Chcesz zdobyć więcej punktów i trafić na podium?</h3>
-                <p>
-                  Wróć do skanera, wybierz nowy przedmiot i sprawdź, jak
-                  rozpozna go sztuczna inteligencja!
-                </p>
+                <h3>{lb.bottomCtaTitle}</h3>
+                <p>{lb.bottomCtaCopy}</p>
               </div>
               <Link to="/" className="primary-button giant-button">
-                🚀 Wróć do skanera i badaj dalej!
+                {lb.bottomCtaBtn}
               </Link>
             </div>
           </section>
@@ -377,13 +363,13 @@ export default function Ranking() {
           <article
             className="cosmic-modal"
             onClick={(e) => e.stopPropagation()}
-            aria-label="Szczegóły kosmicznego znaleziska"
+            aria-label={lb.modalAria}
           >
             <button
               type="button"
               onClick={() => setSelectedArtifact(null)}
               className="modal-close"
-              aria-label="Zamknij kartę znaleziska"
+              aria-label={lb.modalCloseAria}
             >
               ✕
             </button>
@@ -395,7 +381,7 @@ export default function Ranking() {
                   alt={softenArtifactWords(selectedArtifact.artifact_name)}
                 />
               ) : (
-                <span>Brak zdjęcia</span>
+                <span>{lb.noPhoto}</span>
               )}
             </div>
 
@@ -407,19 +393,21 @@ export default function Ranking() {
 
               <div className="modal-details">
                 <div>
-                  <h4>Odkrywca</h4>
+                  <h4>{lb.modalExplorerHeading}</h4>
                   <p>
-                    {softenArtifactWords(selectedArtifact.author || "Anonim")}
+                    {softenArtifactWords(
+                      selectedArtifact.author || lb.anonymousExplorer,
+                    )}
                   </p>
                 </div>
 
                 <div>
-                  <h4>Magiczna moc</h4>
+                  <h4>{lb.modalPowerHeading}</h4>
                   <p>{softenArtifactWords(selectedArtifact.power)}</p>
                 </div>
 
                 <div>
-                  <h4>Wpis z kosmicznego dziennika</h4>
+                  <h4>{lb.modalStoryHeading}</h4>
                   <p>{softenArtifactWords(selectedArtifact.description)}</p>
                 </div>
               </div>
@@ -428,7 +416,9 @@ export default function Ranking() {
                 <small>
                   ID: #{selectedArtifact.id}
                   <br />
-                  {new Date(selectedArtifact.timestamp).toLocaleString("pl-PL")}
+                  {new Date(selectedArtifact.timestamp).toLocaleString(
+                    lb.locale,
+                  )}
                 </small>
                 <strong>+{selectedArtifact.xp} XP</strong>
               </footer>
@@ -439,10 +429,10 @@ export default function Ranking() {
                   onClick={() => setSelectedArtifact(null)}
                   className="secondary-button"
                 >
-                  Zamknij podgląd
+                  {lb.modalCloseBtn}
                 </button>
                 <Link to="/" className="primary-button">
-                  🚀 Skanuj własny przedmiot
+                  {lb.modalScanOwnBtn}
                 </Link>
               </div>
             </div>

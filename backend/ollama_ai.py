@@ -1,22 +1,38 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Additional author-attribution terms: see NOTICE in the repository root.
 import socket
-from urllib.parse import urlparse
+from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 import json
 import base64
 import os
 import requests
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
+def _normalize_ollama_url(url: str) -> str:
+    """Avoid Windows IPv6 ::1 2s stall/timeout when Ollama binds only 127.0.0.1."""
+    try:
+        parsed = urlparse(url)
+        if parsed.hostname == "localhost":
+            port = f":{parsed.port}" if parsed.port else ""
+            return urlunparse(parsed._replace(netloc=f"127.0.0.1{port}"))
+    except Exception:
+        pass
+    return url
+
+
+OLLAMA_URL = _normalize_ollama_url(os.getenv("OLLAMA_URL", "http://127.0.0.1:11434/api/chat"))
 #OLLAMA_MODEL = "qwen3:4b"
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma3:4b")
 
 
 
-def is_ollama_reachable(url: str = OLLAMA_URL, timeout: float = 0.25) -> bool:
+def is_ollama_reachable(url: str = OLLAMA_URL, timeout: float = 1.5) -> bool:
     try:
-        parsed = urlparse(url)
+        parsed = urlparse(_normalize_ollama_url(url))
         host = parsed.hostname or "127.0.0.1"
         port = parsed.port or 11434
         with socket.create_connection((host, port), timeout=timeout):
@@ -24,15 +40,10 @@ def is_ollama_reachable(url: str = OLLAMA_URL, timeout: float = 0.25) -> bool:
     except Exception:
         return False
 
-def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_guess: str = None):
+def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_guess: str = None, lang: str = "pl"):
     """
     Generuje Kartę Odkrywcy na podstawie etykiety obiektu
-    zwróconej wcześniej przez YOLO.
-
-    Przykład:
-        YOLO wykrywa "bottle"
-        -> label = "bottle"
-        -> lokalny model generuje kartę butelki
+    zwróconej wcześniej przez YOLO (po polsku lub angielsku zależnie od lang).
     """
 
     if not is_ollama_reachable():
@@ -40,7 +51,56 @@ def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_gu
     if not label or not label.strip():
         raise ValueError("Nie przekazano etykiety obiektu z YOLO.")
 
-    prompt = f"""
+    is_en = str(lang or "pl").strip().lower().startswith("en")
+
+    if is_en:
+        prompt = f"""
+You are an Explorer Card generator in an educational sci-fi game for children.
+
+The YOLO detector analyzed the photo and detected the following object:
+
+{label}
+
+Based on this result, generate a creative Explorer Card in English.
+
+RARITY CRITERIA:
+- Common: very easy-to-find everyday items kept in a pocket or at hand. XP: 50-149.
+- Rare: items usually fetched from a drawer, pencil case, kitchen, or bathroom. XP: 151-249.
+- Epic: unusual, complex, or valuable items not normally kept right at hand. XP: 250-349.
+- Legendary: very rare finds, hard to bring or place on a small desktop scanner. XP: 350-500.
+
+BONUS XP:
+The user tried to guess what this object is. Their answer: {user_guess}
+Include "bonus_xp" in the JSON:
+- Perfect guess: "bonus_xp": 100
+- Close guess (category, material, purpose): "bonus_xp": 50
+- Wrong or empty/None guess: "bonus_xp": 0
+
+CARD GENERATION RULES:
+1. "name": Creative cosmic name in English, max 4 words, appealing to kids (e.g. "Crystal Word Collector", "Galactic Water Guardian").
+2. "rarity": Choose EXACTLY ONE value: "Common", "Rare", "Epic", "Legendary".
+3. "power": One fun fantasy superpower in English. Max 1 short sentence (~100 chars).
+4. "xp": Integer matching the chosen rarity (Common: 50-149, Rare: 151-249, Epic: 250-349, Legendary: 350-500).
+5. "description": Short, engaging description for a child in English (max 2-3 short sentences, ~220 chars), sounding like a galactic encyclopedia entry while hinting at the real-world use of the item.
+
+IMPORTANT:
+- Write ALL text in English,
+- Do not mention YOLO, Ollama, language models, or AI,
+- No comments, no Markdown, no text before or after JSON,
+- Include ONLY the exact 6 keys below.
+
+Return EXACTLY this JSON format:
+{{
+    "name": "",
+    "rarity": "",
+    "power": "",
+    "xp": 0,
+    "bonus_xp": 0,
+    "description": ""
+}}
+"""
+    else:
+        prompt = f"""
 Jesteś generatorem Kart Odkrywcy w edukacyjnej grze sci-fi dla dzieci.
 
 System YOLO przeanalizował zdjęcie i wykrył następujący obiekt:
@@ -169,7 +229,8 @@ Zwróć DOKŁADNIE taki format:
     if image_bytes:
         image_b64 = base64.b64encode(image_bytes).decode('utf-8')
         images_list = [image_b64]
-        message_content = f"Przeanalizuj załączony obraz ze skanera. {prompt}"
+        prefix = "Analyze the attached scanner image." if is_en else "Przeanalizuj załączony obraz ze skanera."
+        message_content = f"{prefix} {prompt}"
 
     messages = [{
         "role": "user",
@@ -178,7 +239,7 @@ Zwróć DOKŁADNIE taki format:
     }]
 
     response = requests.post(
-        OLLAMA_URL,
+        _normalize_ollama_url(OLLAMA_URL),
         json={
             "model": OLLAMA_MODEL,
             "messages": messages,
@@ -188,7 +249,7 @@ Zwróć DOKŁADNIE taki format:
                 "temperature": 0.2
             }
         },
-        timeout=(0.5, 30)
+        timeout=(3, 90)
     )
 
     response.raise_for_status()
@@ -206,31 +267,78 @@ Zwróć DOKŁADNIE taki format:
         .strip()
     )
 
-    card = json.loads(text)
+    raw_card = json.loads(text)
 
-    required_keys = {
-        "name",
-        "rarity",
-        "power",
-        "xp",
-        "description",
-        "bonus_xp"
-    }
-
-    if set(card.keys()) != required_keys:
+    core_keys = {"name", "rarity", "power", "xp", "description"}
+    if not isinstance(raw_card, dict) or not core_keys.issubset(raw_card.keys()):
         raise ValueError(
             f"Niepoprawna struktura karty. "
-            f"Otrzymane pola: {list(card.keys())}"
+            f"Otrzymane pola: {list(raw_card.keys()) if isinstance(raw_card, dict) else type(raw_card).__name__}"
         )
 
-    rarity_ranges = {
-        "Pospolity": (50, 149),
-        "Rzadki": (151, 249),
-        "Epicki": (250, 349),
-        "Legendarny": (350, 500)
+    try:
+        bonus_xp = int(raw_card.get("bonus_xp", 0) or 0)
+    except (TypeError, ValueError):
+        bonus_xp = 0
+
+    card = {
+        "name": str(raw_card["name"]).strip(),
+        "rarity": str(raw_card["rarity"]).strip(),
+        "power": str(raw_card["power"]).strip(),
+        "xp": raw_card["xp"],
+        "bonus_xp": bonus_xp,
+        "description": str(raw_card["description"]).strip(),
     }
 
-    rarity = card["rarity"]
+    if is_en:
+        rarity_map = {
+            "common": "Common",
+            "pospolity": "Common",
+            "pospolita": "Common",
+            "zwykły": "Common",
+            "zwykly": "Common",
+            "rare": "Rare",
+            "rzadki": "Rare",
+            "rzadka": "Rare",
+            "epic": "Epic",
+            "epicki": "Epic",
+            "epicka": "Epic",
+            "legendary": "Legendary",
+            "legendarny": "Legendary",
+            "legendarna": "Legendary",
+        }
+        rarity_ranges = {
+            "Common": (50, 149),
+            "Rare": (151, 249),
+            "Epic": (250, 349),
+            "Legendary": (350, 500),
+        }
+    else:
+        rarity_map = {
+            "common": "Pospolity",
+            "pospolity": "Pospolity",
+            "pospolita": "Pospolity",
+            "zwykły": "Pospolity",
+            "zwykly": "Pospolity",
+            "rare": "Rzadki",
+            "rzadki": "Rzadki",
+            "rzadka": "Rzadki",
+            "epic": "Epicki",
+            "epicki": "Epicki",
+            "epicka": "Epicki",
+            "legendary": "Legendarny",
+            "legendarny": "Legendarny",
+            "legendarna": "Legendarny",
+        }
+        rarity_ranges = {
+            "Pospolity": (50, 149),
+            "Rzadki": (151, 249),
+            "Epicki": (250, 349),
+            "Legendarny": (350, 500),
+        }
+
+    rarity = rarity_map.get(card["rarity"].lower(), card["rarity"])
+    card["rarity"] = rarity
 
     if rarity not in rarity_ranges:
         raise ValueError(
@@ -253,20 +361,40 @@ Zwróć DOKŁADNIE taki format:
 
     return card
 
-def identify_unknown_object_ollama(image_bytes: bytes, user_guess: str = None) -> dict:
+def identify_unknown_object_ollama(image_bytes: bytes, user_guess: str = None, lang: str = "pl") -> dict:
     """
     Wysyła załączone zdjęcie do modelu wizyjnego w Ollama (np. gemma3:4b),
     gdy model YOLO nie wykrył obiektu (0% pewności lub 'Nieznany artefakt').
-    Model odpowiada w dokładnie jednym zdaniu po polsku bez kosmicznego języka.
+    Model odpowiada w dokładnie jednym zdaniu bez kosmicznego języka.
     """
     if not is_ollama_reachable():
         raise ConnectionError(f"Ollama pod adresem {OLLAMA_URL} jest niedostępna.")
     if not image_bytes:
         raise ValueError("Brak bajtów obrazu do analizy przez Ollama.")
 
+    is_en = str(lang or "pl").strip().lower().startswith("en")
     image_b64 = base64.b64encode(image_bytes).decode("utf-8")
 
-    prompt = f"""Przeanalizuj załączone zdjęcie ze skanera laboratoryjnego.
+    if is_en:
+        prompt = f"""Analyze the attached photo from a lab scanner.
+The object detector did not recognize this item (0% confidence / Unknown artifact).
+Your task is to identify what concrete everyday object is shown in the photo.
+
+REQUIREMENTS:
+1. Reply in EXACTLY ONE concise sentence in English stating what this object is (e.g. 'The photo shows a leather wallet.' or 'The scanned item is a metal door key.').
+2. STRICTLY FORBIDDEN to use cosmic, fantasy, sci-fi, game, or poetic language (no words like 'artifact', 'mystical', 'galactic', 'energy', 'superpower'). Reply 100% factually and naturally.
+3. Provide a simple, short name of this object in English (1-2 words, e.g. 'Wallet', 'Key', 'Glasses', 'Pen').
+4. The user's guess is: '{user_guess or ""}'. If the user guessed this item accurately, set 'bonus_xp': 100. If close: 50. Otherwise: 0.
+
+Return EXACTLY this JSON format:
+{{
+    "item": "Short object name",
+    "sentence": "Exactly one factual sentence describing the object without cosmic language.",
+    "bonus_xp": 0
+}}
+"""
+    else:
+        prompt = f"""Przeanalizuj załączone zdjęcie ze skanera laboratoryjnego.
 Algorytm detekcji nie rozpoznał tego przedmiotu lub nie miał pewności (0% / Nieznany artefakt).
 Twoim zadaniem jest ocenić, jaki konkretny przedmiot codziennego użytku znajduje się na zdjęciu.
 
@@ -291,7 +419,7 @@ Zwróć DOKŁADNIE taki format JSON:
     }]
 
     response = requests.post(
-        OLLAMA_URL,
+        _normalize_ollama_url(OLLAMA_URL),
         json={
             "model": OLLAMA_MODEL,
             "messages": messages,
@@ -302,7 +430,7 @@ Zwróć DOKŁADNIE taki format JSON:
                 "num_predict": 120
             }
         },
-        timeout=(0.5, 30)
+        timeout=(3, 90)
     )
 
     response.raise_for_status()
@@ -326,6 +454,8 @@ Zwróć DOKŁADNIE taki format JSON:
             .replace("Na zdjęciu znajduje się ", "")
             .replace("Na zdjęciu jest ", "")
             .replace("Zeskanowany przedmiot to ", "")
+            .replace("The photo shows ", "")
+            .replace("The scanned item is ", "")
             .strip()
             .rstrip(".")
         )
@@ -338,8 +468,8 @@ Zwróć DOKŁADNIE taki format JSON:
             if not sentence.endswith("."):
                 sentence += "."
 
-    if not item or item.lower() in ("nieznany", "nieznany artefakt", "brak", "obiekt"):
-        item = "Zidentyfikowany przedmiot"
+    if not item or item.lower() in ("nieznany", "nieznany artefakt", "brak", "obiekt", "unknown", "unknown artifact", "none", "object"):
+        item = "Identified object" if is_en else "Zidentyfikowany przedmiot"
 
     if user_guess and bonus_xp == 0:
         ug = user_guess.strip().lower()

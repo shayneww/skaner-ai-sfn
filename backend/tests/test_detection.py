@@ -150,5 +150,43 @@ class DetectionTests(unittest.TestCase):
                 loaded = database.load_db()
                 self.assertEqual(len(loaded["entries"]), 55)
 
+    def test_english_localization_detect_status_and_tts(self):
+        client = TestClient(main.app)
+        self.assertEqual(client.get("/api/status?lang=en").json(), {"status": "Server connected"})
+        self.assertEqual(client.get("/api/status").json(), {"status": "Połączono z serwerem"})
+
+        en_card = {
+            "name": "Solar Transit Bus",
+            "rarity": "Rare",
+            "power": "Carries explorers across sectors.",
+            "xp": 210,
+            "description": "A sturdy passenger bus built for daily journeys.",
+        }
+        with patch.object(main, "generate_artifact_card", return_value=en_card) as mock_gen:
+            res = client.post(
+                "/api/detect?model_name=yolov8",
+                files={"file": ("capture.jpg", self.image_bytes, "image/jpeg")},
+                data={"user_guess": "bus", "lang": "en"},
+            )
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.json()["artifact"], en_card)
+            self.assertEqual(mock_gen.call_args.kwargs.get("lang"), "en")
+
+        with patch.object(main, "generate_artifact_card", side_effect=RuntimeError("offline")), \
+             patch.object(main, "generate_artifact_card_ollama", side_effect=RuntimeError("offline")):
+            res_offline = client.post(
+                "/api/detect?model_name=yolox_tiny",
+                files={"file": ("capture.jpg", self.image_bytes, "image/jpeg")},
+                data={"lang": "en"},
+            )
+            self.assertEqual(res_offline.status_code, 200)
+            self.assertEqual(res_offline.json()["artifact"]["rarity"], "Unknown")
+            self.assertEqual(res_offline.json()["artifact"]["xp"], 10)
+
+        with patch.object(main, "synthesize_speech", return_value=b"RIFF....WAVE") as mock_tts:
+            tts_res = client.get("/api/tts?text=Hello%20explorer&lang=en")
+            self.assertEqual(tts_res.status_code, 200)
+            mock_tts.assert_called_once_with("Hello explorer", lang="en")
+
 if __name__ == "__main__":
     unittest.main()

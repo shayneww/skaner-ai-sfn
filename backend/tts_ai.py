@@ -23,15 +23,16 @@ def _get_engine() -> TTS:
     )
 
 
-def synthesize_speech(text: str) -> bytes:
-    """Generate Polish speech as PCM WAV using a shared Supertonic 3 engine."""
+def synthesize_speech(text: str, lang: str = "pl") -> bytes:
+    """Generate Polish or English speech as PCM WAV using a shared Supertonic 3 engine."""
+    effective_lang = "en" if str(lang or "pl").strip().lower().startswith("en") else "pl"
     with _synthesis_lock:
         engine = _get_engine()
         voice_style = engine.get_voice_style(os.getenv("SUPERTONIC_VOICE", "F1"))
         waveform, _ = engine.synthesize(
             text=text,
             voice_style=voice_style,
-            lang="pl",
+            lang=effective_lang,
             total_steps=8,
             speed=1.05,
         )
