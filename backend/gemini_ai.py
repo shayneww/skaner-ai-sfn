@@ -110,39 +110,41 @@ def identify_unknown_object_gemini(image_bytes: bytes, user_guess: str = None, l
 
     is_en = str(lang or "pl").strip().lower().startswith("en")
     if is_en:
-        prompt = f"""Analyze the attached photo from a lab scanner.
-The object detector did not recognize this item (0% confidence / Unknown artifact).
-Your task is to identify what concrete everyday object is shown in the photo.
-
-REQUIREMENTS:
-1. Reply in EXACTLY ONE concise sentence in English stating what this object is (e.g. 'The photo shows a leather wallet.' or 'The scanned item is a metal door key.').
-2. STRICTLY FORBIDDEN to use cosmic, fantasy, sci-fi, game, or poetic language (no words like 'artifact', 'mystical', 'galactic', 'energy', 'superpower'). Reply 100% factually and naturally.
-3. Provide a simple, short name of this object in English (1-2 words, e.g. 'Wallet', 'Key', 'Glasses', 'Pen').
-4. The user's guess is: '{user_guess or ""}'. If the user guessed this item accurately, set 'bonus_xp': 100. If close: 50. Otherwise: 0.
-
-Return ONLY this exact JSON format:
+        prompt = f"""Look at the attached photo from a kids' science scanner.
+First identify the concrete everyday object shown in the photo, then create a full cosmic Explorer Card for it in English.
+Player guess: '{user_guess or ""}' (bonus_xp: 100 exact, 50 close, 0 otherwise).
+Rarity & XP: Common (50-149), Rare (151-249), Epic (250-349), Legendary (350-500).
+Rules:
+- Write ALL text in English,
+- Do not mention YOLO, Gemini, Ollama, AI, or vision models,
+- Reply ONLY with valid JSON (no Markdown):
 {{
-    "item": "Short object name",
-    "sentence": "Exactly one factual sentence describing the object without cosmic language.",
-    "bonus_xp": 0
+    "item": "Simple real object name (1-2 words, e.g. Wallet, Key, Glasses, Pen)",
+    "name": "Creative cosmic title (max 4 words)",
+    "rarity": "Common",
+    "power": "One fun cosmic superpower sentence (~100 chars)",
+    "xp": 140,
+    "bonus_xp": 0,
+    "description": "2-3 short engaging galactic encyclopedia sentences (~220 chars) hinting at the real item."
 }}
 """
     else:
-        prompt = f"""Przeanalizuj załączone zdjęcie ze skanera laboratoryjnego.
-Algorytm detekcji nie rozpoznał tego przedmiotu lub nie miał pewności (0% / Nieznany artefakt).
-Twoim zadaniem jest ocenić, jaki konkretny przedmiot codziennego użytku znajduje się na zdjęciu.
-
-WYMAGANIA:
-1. Odpowiedz w DOKŁADNIE JEDNYM zwięzłym zdaniu w języku polskim, stwierdzającym czym jest ten przedmiot (np. 'Na zdjęciu znajduje się skórzany portfel.' lub 'Zeskanowany przedmiot to metalowy klucz do drzwi.').
-2. BEZWZGLĘDNY ZAKAZ używania języka kosmicznego, fantastycznego, sci-fi, gier czy poetyckich metafor (żadnych słów typu 'artefakt', 'mistyczny', 'galaktyczny', 'energia', 'supermoc'). Odpowiedz w 100% rzeczowo i naturalnie.
-3. Podaj prostą, krótką nazwę tego przedmiotu po polsku (1-2 słowa, np. 'Portfel', 'Klucz', 'Okulary', 'Długopis').
-4. Przypuszczenie użytkownika to: '{user_guess or ""}'. Jeśli użytkownik odgadł ten przedmiot, przypisz 'bonus_xp': 100. Jeśli był blisko: 50. W przeciwnym razie: 0.
-
-Zwróć DOKŁADNIE i WYŁĄCZNIE format JSON:
+        prompt = f"""Spójrz na załączone zdjęcie ze skanera naukowego dla dzieci.
+Najpierw rozpoznaj konkretny przedmiot codziennego użytku na zdjęciu, a następnie stwórz dla niego pełną kosmiczną Kartę Odkrywcy po polsku.
+Typ gracza: '{user_guess or ""}' (bonus_xp: 100 idealny typ, 50 blisko, 0 pudło).
+Rzadkość i XP: Pospolity (50-149), Rzadki (151-249), Epicki (250-349), Legendarny (350-500).
+Zasady:
+- Cała treść wyłącznie po polsku,
+- Nie wspominaj o YOLO, Gemini, Ollamie, AI ani modelu wizyjnym,
+- Zwróć TYLKO poprawny JSON (bez Markdown):
 {{
-    "item": "Krótka nazwa przedmiotu",
-    "sentence": "Dokładnie jedno zdanie opisujące przedmiot bez kosmicznego języka.",
-    "bonus_xp": 0
+    "item": "Prosta prawdziwa nazwa przedmiotu (1-2 słowa, np. Portfel, Klucz, Okulary, Długopis)",
+    "name": "Kreatywna kosmiczna nazwa (maksymalnie 4 słowa)",
+    "rarity": "Pospolity",
+    "power": "Jedno krótkie zdanie zabawnej supermocy (~100 znaków)",
+    "xp": 140,
+    "bonus_xp": 0,
+    "description": "2-3 krótkie zdania z galaktycznej encyklopedii (~220 znaków) nawiązujące do prawdziwego zastosowania przedmiotu."
 }}
 """
 
@@ -157,41 +159,51 @@ Zwróć DOKŁADNIE i WYŁĄCZNIE format JSON:
     text = response.text.strip().replace("```json", "").replace("```", "").strip()
     try:
         data = json.loads(text)
-        item = str(data.get("item", "")).strip()
-        sentence = str(data.get("sentence", "")).strip()
-        bonus_xp = int(data.get("bonus_xp", 0))
     except Exception:
-        sentence = text.split("\n")[0].strip()
-        item = (
-            sentence
-            .replace("Na zdjęciu znajduje się ", "")
-            .replace("Na zdjęciu jest ", "")
-            .replace("Zeskanowany przedmiot to ", "")
-            .replace("The photo shows ", "")
-            .replace("The scanned item is ", "")
-            .strip()
-            .rstrip(".")
-        )
-        bonus_xp = 0
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
 
-    if sentence:
-        sentence_parts = [s.strip() for s in sentence.split(". ") if s.strip()]
-        if sentence_parts:
-            sentence = sentence_parts[0]
-            if not sentence.endswith("."):
-                sentence += "."
+    item = str(data.get("item", "")).strip()
+    description = str(data.get("description") or data.get("sentence") or text.split("\n")[0]).strip()
+    name = str(data.get("name", "")).strip()
+    power = str(data.get("power", "")).strip()
+    rarity = str(data.get("rarity", "Common" if is_en else "Pospolity")).strip()
+    try:
+        xp = int(data.get("xp", 120) or 120)
+    except (TypeError, ValueError):
+        xp = 120
+    try:
+        bonus_xp = int(data.get("bonus_xp", 0) or 0)
+    except (TypeError, ValueError):
+        bonus_xp = 0
 
     if not item or item.lower() in ("nieznany", "nieznany artefakt", "brak", "obiekt", "unknown", "unknown artifact", "none", "object"):
         item = "Identified object" if is_en else "Zidentyfikowany przedmiot"
 
+    if not name:
+        name = item.capitalize()
+
+    if not power:
+        power = (
+            f"Reveals hidden galactic clues whenever you examine a {item.lower()}."
+            if is_en
+            else f"Odkrywa tajemne kosmiczne sekrety za każdym razem, gdy zbadasz obiekt: {item.lower()}."
+        )
+
     if user_guess and bonus_xp == 0:
         ug = user_guess.strip().lower()
-        if ug and (ug in item.lower() or ug in sentence.lower()):
+        if ug and (ug in item.lower() or ug in description.lower() or ug in name.lower()):
             bonus_xp = 100
 
     return {
         "item": item,
-        "sentence": sentence,
-        "bonus_xp": bonus_xp
+        "name": name,
+        "rarity": rarity,
+        "power": power,
+        "xp": xp,
+        "bonus_xp": bonus_xp,
+        "description": description,
+        "sentence": description,
     }
 

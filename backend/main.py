@@ -99,11 +99,11 @@ async def detect(
             except Exception as gemini_err:
                 print(f"[LLM Vision] Gemini również niedostępne: {gemini_err}")
 
-        if opinion_result and opinion_result.get("sentence"):
+        if opinion_result and (opinion_result.get("description") or opinion_result.get("sentence")):
             item_label = opinion_result.get("item") or (
                 "Identified object" if is_en else "Zidentyfikowany przedmiot"
             )
-            sentence = opinion_result["sentence"]
+            description = opinion_result.get("description") or opinion_result.get("sentence")
             bonus_xp = opinion_result.get("bonus_xp", 0)
 
             # Podmień detekcję, aby UI (radar, lista detekcji, synteza mowy) wskazywały rozpoznany przedmiot
@@ -118,18 +118,18 @@ async def detect(
             }]
 
             artifact = {
-                "name": item_label.capitalize(),
-                "rarity": "Common" if is_en else "Pospolity",
-                "power": (
-                    "Everyday object identified by the vision model."
+                "name": opinion_result.get("name") or item_label.capitalize(),
+                "rarity": opinion_result.get("rarity") or ("Common" if is_en else "Pospolity"),
+                "power": opinion_result.get("power") or (
+                    f"Reveals hidden galactic clues whenever you examine a {item_label.lower()}."
                     if is_en
-                    else "Przedmiot codziennego użytku zidentyfikowany przez model wizyjny."
+                    else f"Odkrywa tajemne kosmiczne sekrety za każdym razem, gdy zbadasz obiekt: {item_label.lower()}."
                 ),
-                "xp": 100,
+                "xp": opinion_result.get("xp", 100),
                 "bonus_xp": bonus_xp,
-                "description": sentence
+                "description": description
             }
-            print(f"[Vision Fallback] Zidentyfikowano obiekt: {item_label} -> {sentence}")
+            print(f"[Vision Fallback] Zidentyfikowano obiekt: {item_label} -> {artifact['name']} ({artifact['rarity']}, {artifact['xp']} XP)")
         elif is_en and detections and detections[0].get("label") == "Nieznany artefakt":
             detections[0]["label"] = "Unknown artifact"
 

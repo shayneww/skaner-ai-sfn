@@ -188,5 +188,39 @@ class DetectionTests(unittest.TestCase):
             self.assertEqual(tts_res.status_code, 200)
             mock_tts.assert_called_once_with("Hello explorer", lang="en")
 
+    def test_vision_fallback_uses_full_cosmic_card_and_downscales_images(self):
+        import ollama_ai
+        big = cv2.imencode(".jpg", np.zeros((1080, 1920, 3), np.uint8))[1].tobytes()
+        resized_b64 = ollama_ai._prepare_ollama_image_b64(big, max_side=512)
+        resized_img = cv2.imdecode(np.frombuffer(base64.b64decode(resized_b64), np.uint8), cv2.IMREAD_COLOR)
+        self.assertLessEqual(max(resized_img.shape[:2]), 512)
+
+        blank = cv2.imencode(".jpg", np.zeros((320, 320, 3), np.uint8))[1].tobytes()
+        cosmic_reply = {
+            "item": "Key",
+            "name": "Starlight Portal Key",
+            "rarity": "Rare",
+            "power": "Unlocks hidden starship doors across the galaxy.",
+            "xp": 215,
+            "bonus_xp": 100,
+            "description": "This metallic key hums with cosmic resonance. Explorers use it to open secret chambers.",
+            "sentence": "This metallic key hums with cosmic resonance. Explorers use it to open secret chambers.",
+        }
+        with patch.object(main, "identify_unknown_object_ollama", return_value=cosmic_reply) as mock_vision:
+            res = TestClient(main.app).post(
+                "/api/detect?model_name=yolov8",
+                files={"file": ("capture.jpg", blank, "image/jpeg")},
+                data={"user_guess": "key", "lang": "en"},
+            )
+            self.assertEqual(res.status_code, 200)
+            mock_vision.assert_called_once_with(blank, "key", lang="en")
+            body = res.json()
+            self.assertEqual(body["detections"][0]["label"], "Key")
+            self.assertEqual(body["artifact"]["name"], "Starlight Portal Key")
+            self.assertEqual(body["artifact"]["rarity"], "Rare")
+            self.assertEqual(body["artifact"]["power"], cosmic_reply["power"])
+            self.assertEqual(body["artifact"]["xp"], 215)
+            self.assertEqual(body["artifact"]["description"], cosmic_reply["description"])
+
 if __name__ == "__main__":
     unittest.main()

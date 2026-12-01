@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Additional author-attribution terms: see NOTICE in the repository root.
 import socket
+import random
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 import json
 import base64
 import os
+import cv2
+import numpy as np
 import requests
 from dotenv import load_dotenv
 
@@ -25,9 +28,13 @@ def _normalize_ollama_url(url: str) -> str:
 
 
 OLLAMA_URL = _normalize_ollama_url(os.getenv("OLLAMA_URL", "http://127.0.0.1:11434/api/chat"))
-#OLLAMA_MODEL = "qwen3:4b"
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma3:4b")
+OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
+OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "1024"))
+OLLAMA_VISION_MAX_SIDE = int(os.getenv("OLLAMA_VISION_MAX_SIDE", "512"))
+OLLAMA_VISION_JPEG_QUALITY = int(os.getenv("OLLAMA_VISION_JPEG_QUALITY", "75"))
 
+_SESSION = requests.Session()
 
 
 def is_ollama_reachable(url: str = OLLAMA_URL, timeout: float = 1.5) -> bool:
@@ -40,10 +47,122 @@ def is_ollama_reachable(url: str = OLLAMA_URL, timeout: float = 1.5) -> bool:
     except Exception:
         return False
 
+
+def _prepare_ollama_image_b64(
+    image_bytes: bytes,
+    max_side: int = OLLAMA_VISION_MAX_SIDE,
+    jpeg_quality: int = OLLAMA_VISION_JPEG_QUALITY,
+) -> str:
+    """Downscale and compress scanner photo before sending to Ollama Vision."""
+    try:
+        arr = np.frombuffer(image_bytes, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is not None:
+            h, w = img.shape[:2]
+            if max_side > 0 and max(h, w) > max_side:
+                scale = max_side / max(h, w)
+                img = cv2.resize(
+                    img,
+                    (max(1, int(w * scale)), max(1, int(h * scale))),
+                    interpolation=cv2.INTER_AREA,
+                )
+            ok, encoded = cv2.imencode(
+                ".jpg",
+                img,
+                [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_quality],
+            )
+            if ok:
+                return base64.b64encode(encoded.tobytes()).decode("ascii")
+    except Exception:
+        pass
+    return base64.b64encode(image_bytes).decode("ascii")
+
+
+def _normalize_rarity_and_xp(raw_rarity: str, raw_xp, is_en: bool, strict: bool = True) -> tuple[str, int]:
+    if is_en:
+        rarity_map = {
+            "common": "Common",
+            "pospolity": "Common",
+            "pospolita": "Common",
+            "zwykły": "Common",
+            "zwykly": "Common",
+            "rare": "Rare",
+            "rzadki": "Rare",
+            "rzadka": "Rare",
+            "epic": "Epic",
+            "epicki": "Epic",
+            "epicka": "Epic",
+            "legendary": "Legendary",
+            "legendarny": "Legendary",
+            "legendarna": "Legendary",
+        }
+        rarity_ranges = {
+            "Common": (50, 150),
+            "Rare": (151, 250),
+            "Epic": (251, 350),
+            "Legendary": (351, 500),
+        }
+        default_rarity = "Common"
+    else:
+        rarity_map = {
+            "common": "Pospolity",
+            "pospolity": "Pospolity",
+            "pospolita": "Pospolity",
+            "zwykły": "Pospolity",
+            "zwykly": "Pospolity",
+            "rare": "Rzadki",
+            "rzadki": "Rzadki",
+            "rzadka": "Rzadki",
+            "epic": "Epicki",
+            "epicki": "Epicki",
+            "epicka": "Epicki",
+            "legendary": "Legendarny",
+            "legendarny": "Legendarny",
+            "legendarna": "Legendarny",
+        }
+        rarity_ranges = {
+            "Pospolity": (50, 150),
+            "Rzadki": (151, 250),
+            "Epicki": (251, 350),
+            "Legendarny": (351, 500),
+        }
+        default_rarity = "Pospolity"
+
+    rarity_key = str(raw_rarity or "").strip().lower()
+    rarity = rarity_map.get(rarity_key, str(raw_rarity or "").strip())
+
+    if rarity not in rarity_ranges:
+        if strict:
+            raise ValueError(f"Niepoprawna rzadkość zwrócona przez model: {rarity}")
+        rarity = default_rarity
+
+    min_xp, max_xp = rarity_ranges[rarity]
+    try:
+        xp = int(raw_xp)
+    except (TypeError, ValueError):
+        if strict:
+            raise ValueError("Model zwrócił niepoprawną wartość XP.")
+        xp = random.randint(min_xp, max_xp)
+
+    if xp < min_xp or xp > max_xp:
+        xp = random.randint(min_xp, max_xp)
+    elif xp % 10 == 0 or xp in (min_xp, max_xp):
+        # Small models (like 4B) strongly anchor on round numbers (100, 120, 150, 200);
+        # apply a gentle within-tier jitter so consecutive cards get distinct XP values.
+        jitter = random.randint(-19, 19)
+        if jitter == 0:
+            jitter = random.choice((-7, 7))
+        xp = max(min_xp, min(max_xp, xp + jitter))
+
+    return rarity, xp
+
+
 def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_guess: str = None, lang: str = "pl"):
     """
     Generuje Kartę Odkrywcy na podstawie etykiety obiektu
     zwróconej wcześniej przez YOLO (po polsku lub angielsku zależnie od lang).
+    Gdy YOLO rozpoznało już obiekt, pomijamy kosztowne kodowanie obrazu przez
+    enkoder wizyjny, dzięki czemu karta powstaje w ok. 1.5–2.5 s.
     """
 
     if not is_ollama_reachable():
@@ -54,199 +173,55 @@ def generate_artifact_card_ollama(label: str, image_bytes: bytes = None, user_gu
     is_en = str(lang or "pl").strip().lower().startswith("en")
 
     if is_en:
-        prompt = f"""
-You are an Explorer Card generator in an educational sci-fi game for children.
-
-The YOLO detector analyzed the photo and detected the following object:
-
-{label}
-
-Based on this result, generate a creative Explorer Card in English.
-
-RARITY CRITERIA:
-- Common: very easy-to-find everyday items kept in a pocket or at hand. XP: 50-149.
-- Rare: items usually fetched from a drawer, pencil case, kitchen, or bathroom. XP: 151-249.
-- Epic: unusual, complex, or valuable items not normally kept right at hand. XP: 250-349.
-- Legendary: very rare finds, hard to bring or place on a small desktop scanner. XP: 350-500.
-
-BONUS XP:
-The user tried to guess what this object is. Their answer: {user_guess}
-Include "bonus_xp" in the JSON:
-- Perfect guess: "bonus_xp": 100
-- Close guess (category, material, purpose): "bonus_xp": 50
-- Wrong or empty/None guess: "bonus_xp": 0
-
-CARD GENERATION RULES:
-1. "name": Creative cosmic name in English, max 4 words, appealing to kids (e.g. "Crystal Word Collector", "Galactic Water Guardian").
-2. "rarity": Choose EXACTLY ONE value: "Common", "Rare", "Epic", "Legendary".
-3. "power": One fun fantasy superpower in English. Max 1 short sentence (~100 chars).
-4. "xp": Integer matching the chosen rarity (Common: 50-149, Rare: 151-249, Epic: 250-349, Legendary: 350-500).
-5. "description": Short, engaging description for a child in English (max 2-3 short sentences, ~220 chars), sounding like a galactic encyclopedia entry while hinting at the real-world use of the item.
-
-IMPORTANT:
-- Write ALL text in English,
-- Do not mention YOLO, Ollama, language models, or AI,
-- No comments, no Markdown, no text before or after JSON,
-- Include ONLY the exact 6 keys below.
-
-Return EXACTLY this JSON format:
-{{
-    "name": "",
-    "rarity": "",
-    "power": "",
-    "xp": 0,
-    "bonus_xp": 0,
-    "description": ""
-}}
-"""
+        prompt = (
+            "You are an Explorer Card generator in an educational sci-fi game for kids.\n"
+            f"Detected object: {label}\n"
+            f"Player guess: {user_guess}\n"
+            "Rarity & XP (classify accurately — do NOT default everything to Common!):\n"
+            "- Common (pocket/everyday: pen, phone, keys, bottle, cup): 50-150 XP\n"
+            "- Rare (drawer/desk/bag: scissors, book, watch, clock, mouse, remote, glasses): 151-250 XP\n"
+            "- Epic (electronics/complex/valuable: laptop, keyboard, camera, headphones, gamepad): 251-350 XP\n"
+            "- Legendary (very unusual on a small desktop scanner: vehicle, instrument, rare tool, exotic find): 351-500 XP\n"
+            "bonus_xp: 100 exact guess, 50 close guess, 0 wrong/None.\n"
+            "Rules: write ONLY in English; no AI/YOLO/Ollama mentions; no Markdown; ONLY valid JSON with these 6 keys:\n"
+            '{"name":"creative cosmic title max 4 words","rarity":"Common|Rare|Epic|Legendary",'
+            '"power":"1 fun cosmic superpower sentence (~100 chars)","xp":0,"bonus_xp":0,'
+            '"description":"2-3 short galactic encyclopedia sentences (~220 chars) hinting at the real item"}'
+        )
     else:
-        prompt = f"""
-Jesteś generatorem Kart Odkrywcy w edukacyjnej grze sci-fi dla dzieci.
-
-System YOLO przeanalizował zdjęcie i wykrył następujący obiekt:
-
-{label}
-
-To jest wynik systemu YOLO. Na jego podstawie wygeneruj kreatywną
-Kartę Odkrywcy.
-
-Jeżeli nazwa obiektu z YOLO jest po angielsku, zrozum jej znaczenie
-i twórz całą kartę po polsku.
-
-KRYTERIA RZADKOŚCI:
-
-Pospolity:
-- przedmioty bardzo łatwe do znalezienia,
-- często noszone w kieszeni lub znajdujące się pod ręką,
-- XP: 50-149.
-
-Rzadki:
-- przedmioty, po które zwykle trzeba pójść np. do szuflady,
-  piórnika, kuchni albo łazienki,
-- XP: 151-249.
-
-Epicki:
-- przedmioty bardziej nietypowe, złożone, wartościowe albo takie,
-  których zwykle nie ma się bezpośrednio pod ręką,
-- XP: 250-349.
-
-Legendarny:
-- bardzo nietypowe znaleziska,
-- rzeczy trudne do przyniesienia albo rzadko spotykane
-  na małym biurkowym skanerze,
-- XP: 350-500.
-
-
-BONUS XP:
-Użytkownik spróbował zgadnąć, co to za przedmiot. Jego odpowiedź to: {user_guess}
-Dodaj nowe pole do JSONa: "bonus_xp".
-Jeśli użytkownik odgadł perfekcyjnie, przyznaj "bonus_xp": 100.
-Jeśli był blisko (np. odgadł kategorię, materiał, przeznaczenie), przyznaj "bonus_xp": 50.
-Jeśli zupełnie nie trafił (lub nie podał nic sensownego), przyznaj "bonus_xp": 0.
-Brak odpowiedzi usera (None) = "bonus_xp": 0.
-
-ZASADY GENEROWANIA KARTY:
-
-1. "name"
-Nadaj przedmiotowi kreatywną, kosmiczną nazwę po polsku.
-Nazwa powinna mieć maksymalnie 4 słowa.
-Powinna być atrakcyjna dla dzieci.
-
-Przykładowy styl:
-"Kryształowy Zbieracz Słów"
-"Galaktyczny Strażnik Wody"
-"Kosmiczny Łapacz Światła"
-
-Nie kopiuj przykładów, jeżeli nie pasują do wykrytego przedmiotu.
-
-
-2. "rarity"
-Wybierz dokładnie jedną wartość:
-"Pospolity"
-"Rzadki"
-"Epicki"
-"Legendarny"
-
-Rzadkość ma wynikać z tego, jak łatwo uczestnik może znaleźć
-i przynieść dany przedmiot na mały skaner.
-
-
-3. "power"
-Nadaj przedmiotowi jedną zabawną, fantastyczną supermoc.
-Maksymalnie jedno krótkie zdanie.
-Maksymalnie około 100 znaków.
-
-Przykładowy styl:
-"Potrafi zapamiętać każde wypowiedziane w pobliżu słowo."
-
-
-4. "xp"
-Podaj liczbę całkowitą zgodną z wybraną klasą:
-
-Pospolity: 50-149
-Rzadki: 151-249
-Epicki: 250-349
-Legendarny: 350-500
-
-
-5. "description"
-Napisz krótki, ciekawy opis dla dziecka.
-Maksymalnie 2-3 krótkie zdania.
-Nie przekraczaj około 220 znaków.
-
-Opis powinien brzmieć jak fragment galaktycznej encyklopedii.
-Może być fantastyczny i zabawny, ale powinien nawiązywać
-do rzeczywistego zastosowania wykrytego przedmiotu.
-
-
-WAŻNE:
-
-- cała treść ma być po polsku,
-- nie podawaj technicznej nazwy YOLO w karcie,
-- nie wspominaj o YOLO, Qwen, Ollamie, modelu językowym ani sztucznej inteligencji,
-- nie dodawaj komentarzy,
-- nie dodawaj Markdown,
-- nie dodawaj tekstu przed ani po JSON,
-- każdy klucz może wystąpić dokładnie jeden raz,
-- nie dodawaj żadnych innych pól.
-
-Zwróć DOKŁADNIE taki format:
-
-{{
-    "name": "",
-    "rarity": "",
-    "power": "",
-    "xp": 0,
-    "bonus_xp": 0,
-    "description": ""
-}}
-"""
-
-    # Build message content
-    message_content = prompt
-    images_list = []
-
-    if image_bytes:
-        image_b64 = base64.b64encode(image_bytes).decode('utf-8')
-        images_list = [image_b64]
-        prefix = "Analyze the attached scanner image." if is_en else "Przeanalizuj załączony obraz ze skanera."
-        message_content = f"{prefix} {prompt}"
+        prompt = (
+            "Jesteś generatorem Kart Odkrywcy w edukacyjnej grze sci-fi dla dzieci.\n"
+            f"Wykryty obiekt (jeśli po angielsku, zrozum znaczenie i pisz wyłącznie po polsku): {label}\n"
+            f"Typ gracza: {user_guess}\n"
+            "Rzadkość i XP (klasyfikuj trafnie — NIE dawaj wszystkiemu Pospolity!):\n"
+            "- Pospolity (kieszeń/codzienne: długopis, telefon, klucze, butelka, kubek): 50-150 XP\n"
+            "- Rzadki (szuflada/biurko/plecak: nożyczki, książka, zegarek, zegar, myszka, pilot, okulary): 151-250 XP\n"
+            "- Epicki (elektronika/złożone/cenne: laptop, klawiatura, aparat, słuchawki, pad): 251-350 XP\n"
+            "- Legendarny (bardzo nietypowe na małym skanerze: pojazd, instrument, rzadkie narzędzie): 351-500 XP\n"
+            "bonus_xp: 100 idealny typ, 50 blisko, 0 pudło/None.\n"
+            "Zasady: cały tekst po polsku; nie wspominaj o AI/YOLO/Ollamie; bez Markdown; TYLKO JSON z 6 kluczami:\n"
+            '{"name":"kreatywna kosmiczna nazwa max 4 słowa","rarity":"Pospolity|Rzadki|Epicki|Legendarny",'
+            '"power":"1 krótkie zdanie supermocy (~100 znaków)","xp":0,"bonus_xp":0,'
+            '"description":"2-3 krótkie zdania z galaktycznej encyklopedii (~220 znaków) nawiązujące do obiektu"}'
+        )
 
     messages = [{
         "role": "user",
-        "content": message_content,
-        **(({"images": images_list}) if images_list else {})
+        "content": prompt,
     }]
 
-    response = requests.post(
+    response = _SESSION.post(
         _normalize_ollama_url(OLLAMA_URL),
         json={
             "model": OLLAMA_MODEL,
             "messages": messages,
             "stream": False,
             "format": "json",
+            "keep_alive": OLLAMA_KEEP_ALIVE,
             "options": {
-                "temperature": 0.2
+                "temperature": 0.55,
+                "num_ctx": OLLAMA_NUM_CTX,
+                "num_predict": 240,
             }
         },
         timeout=(3, 90)
@@ -281,91 +256,24 @@ Zwróć DOKŁADNIE taki format:
     except (TypeError, ValueError):
         bonus_xp = 0
 
-    card = {
+    rarity, xp = _normalize_rarity_and_xp(raw_card["rarity"], raw_card["xp"], is_en, strict=True)
+
+    return {
         "name": str(raw_card["name"]).strip(),
-        "rarity": str(raw_card["rarity"]).strip(),
+        "rarity": rarity,
         "power": str(raw_card["power"]).strip(),
-        "xp": raw_card["xp"],
+        "xp": xp,
         "bonus_xp": bonus_xp,
         "description": str(raw_card["description"]).strip(),
     }
 
-    if is_en:
-        rarity_map = {
-            "common": "Common",
-            "pospolity": "Common",
-            "pospolita": "Common",
-            "zwykły": "Common",
-            "zwykly": "Common",
-            "rare": "Rare",
-            "rzadki": "Rare",
-            "rzadka": "Rare",
-            "epic": "Epic",
-            "epicki": "Epic",
-            "epicka": "Epic",
-            "legendary": "Legendary",
-            "legendarny": "Legendary",
-            "legendarna": "Legendary",
-        }
-        rarity_ranges = {
-            "Common": (50, 149),
-            "Rare": (151, 249),
-            "Epic": (250, 349),
-            "Legendary": (350, 500),
-        }
-    else:
-        rarity_map = {
-            "common": "Pospolity",
-            "pospolity": "Pospolity",
-            "pospolita": "Pospolity",
-            "zwykły": "Pospolity",
-            "zwykly": "Pospolity",
-            "rare": "Rzadki",
-            "rzadki": "Rzadki",
-            "rzadka": "Rzadki",
-            "epic": "Epicki",
-            "epicki": "Epicki",
-            "epicka": "Epicki",
-            "legendary": "Legendarny",
-            "legendarny": "Legendarny",
-            "legendarna": "Legendarny",
-        }
-        rarity_ranges = {
-            "Pospolity": (50, 149),
-            "Rzadki": (151, 249),
-            "Epicki": (250, 349),
-            "Legendarny": (350, 500),
-        }
-
-    rarity = rarity_map.get(card["rarity"].lower(), card["rarity"])
-    card["rarity"] = rarity
-
-    if rarity not in rarity_ranges:
-        raise ValueError(
-            f"Niepoprawna rzadkość zwrócona przez model: {rarity}"
-        )
-
-    try:
-        xp = int(card["xp"])
-    except (TypeError, ValueError):
-        raise ValueError("Model zwrócił niepoprawną wartość XP.")
-
-    min_xp, max_xp = rarity_ranges[rarity]
-
-    if xp < min_xp:
-        xp = min_xp
-    elif xp > max_xp:
-        xp = max_xp
-
-    card["xp"] = xp
-
-    return card
 
 def identify_unknown_object_ollama(image_bytes: bytes, user_guess: str = None, lang: str = "pl") -> dict:
     """
-    Wysyła załączone zdjęcie do modelu wizyjnego w Ollama (np. gemma3:4b),
+    Wysyła przeskalowane zdjęcie do modelu wizyjnego w Ollama (np. gemma3:4b),
     gdy model YOLO nie wykrył obiektu (0% pewności lub 'Nieznany artefakt').
-    Model odpowiada w dokładnie jednym zdaniu bez kosmicznego języka.
+    W JEDNYM zapytaniu rozpoznaje konkretny obiekt ('item') oraz generuje pełną
+    kosmiczną Kartę Odkrywcy (name, rarity, power, xp, bonus_xp, description).
     """
     if not is_ollama_reachable():
         raise ConnectionError(f"Ollama pod adresem {OLLAMA_URL} jest niedostępna.")
@@ -373,44 +281,36 @@ def identify_unknown_object_ollama(image_bytes: bytes, user_guess: str = None, l
         raise ValueError("Brak bajtów obrazu do analizy przez Ollama.")
 
     is_en = str(lang or "pl").strip().lower().startswith("en")
-    image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+    image_b64 = _prepare_ollama_image_b64(image_bytes)
 
     if is_en:
-        prompt = f"""Analyze the attached photo from a lab scanner.
-The object detector did not recognize this item (0% confidence / Unknown artifact).
-Your task is to identify what concrete everyday object is shown in the photo.
-
-REQUIREMENTS:
-1. Reply in EXACTLY ONE concise sentence in English stating what this object is (e.g. 'The photo shows a leather wallet.' or 'The scanned item is a metal door key.').
-2. STRICTLY FORBIDDEN to use cosmic, fantasy, sci-fi, game, or poetic language (no words like 'artifact', 'mystical', 'galactic', 'energy', 'superpower'). Reply 100% factually and naturally.
-3. Provide a simple, short name of this object in English (1-2 words, e.g. 'Wallet', 'Key', 'Glasses', 'Pen').
-4. The user's guess is: '{user_guess or ""}'. If the user guessed this item accurately, set 'bonus_xp': 100. If close: 50. Otherwise: 0.
-
-Return EXACTLY this JSON format:
-{{
-    "item": "Short object name",
-    "sentence": "Exactly one factual sentence describing the object without cosmic language.",
-    "bonus_xp": 0
-}}
-"""
+        prompt = (
+            "Look at this photo from a kids' science scanner. First identify the concrete everyday object, "
+            "then create a full cosmic Explorer Card for it in English.\n"
+            f"Player guess: '{user_guess or ''}' (bonus_xp: 100 exact, 50 close, 0 otherwise).\n"
+            "Rarity & XP (vary XP across the full range): Common(50-150), Rare(151-250), Epic(251-350), Legendary(351-500).\n"
+            "Rules: write ALL text in English; do not mention AI/YOLO/Ollama/vision model; no Markdown; ONLY JSON:\n"
+            '{"item":"simple real object name 1-2 words (e.g. Key, Wallet, Glasses, Pen)",'
+            '"name":"creative cosmic title max 4 words",'
+            '"rarity":"Common|Rare|Epic|Legendary",'
+            '"power":"1 fun cosmic superpower sentence (~100 chars)",'
+            '"xp":0,"bonus_xp":0,'
+            '"description":"2-3 short engaging galactic encyclopedia sentences (~220 chars) hinting at the real item"}'
+        )
     else:
-        prompt = f"""Przeanalizuj załączone zdjęcie ze skanera laboratoryjnego.
-Algorytm detekcji nie rozpoznał tego przedmiotu lub nie miał pewności (0% / Nieznany artefakt).
-Twoim zadaniem jest ocenić, jaki konkretny przedmiot codziennego użytku znajduje się na zdjęciu.
-
-WYMAGANIA:
-1. Odpowiedz w DOKŁADNIE JEDNYM zwięzłym zdaniu w języku polskim, stwierdzającym czym jest ten przedmiot (np. 'Na zdjęciu znajduje się skórzany portfel.' lub 'Zeskanowany przedmiot to metalowy klucz do drzwi.').
-2. BEZWZGLĘDNY ZAKAZ używania języka kosmicznego, fantastycznego, sci-fi, gier czy poetyckich metafor (żadnych słów typu 'artefakt', 'mistyczny', 'galaktyczny', 'energia', 'supermoc'). Odpowiedz w 100% rzeczowo i naturalnie.
-3. Podaj prostą, krótką nazwę tego przedmiotu po polsku (1-2 słowa, np. 'Portfel', 'Klucz', 'Okulary', 'Długopis').
-4. Przypuszczenie użytkownika to: '{user_guess or ""}'. Jeśli użytkownik odgadł ten przedmiot, przypisz 'bonus_xp': 100. Jeśli był blisko: 50. W przeciwnym razie: 0.
-
-Zwróć DOKŁADNIE taki format JSON:
-{{
-    "item": "Krótka nazwa przedmiotu",
-    "sentence": "Dokładnie jedno zdanie opisujące przedmiot bez kosmicznego języka.",
-    "bonus_xp": 0
-}}
-"""
+        prompt = (
+            "Spójrz na zdjęcie ze skanera naukowego dla dzieci. Najpierw rozpoznaj konkretny przedmiot codziennego użytku, "
+            "a następnie stwórz dla niego pełną kosmiczną Kartę Odkrywcy po polsku.\n"
+            f"Typ gracza: '{user_guess or ''}' (bonus_xp: 100 trafiony, 50 blisko, 0 pudło).\n"
+            "Rzadkość i XP (dobierz zróżnicowaną liczbę w całym przedziale): Pospolity(50-150), Rzadki(151-250), Epicki(251-350), Legendarny(351-500).\n"
+            "Zasady: cały tekst po polsku; nie wspominaj o AI/YOLO/Ollamie/modelu wizyjnym; bez Markdown; TYLKO JSON:\n"
+            '{"item":"prosta prawdziwa nazwa przedmiotu 1-2 słowa (np. Klucz, Portfel, Okulary, Długopis)",'
+            '"name":"kreatywna kosmiczna nazwa max 4 słowa",'
+            '"rarity":"Pospolity|Rzadki|Epicki|Legendarny",'
+            '"power":"1 krótkie zdanie zabawnej supermocy (~100 znaków)",'
+            '"xp":0,"bonus_xp":0,'
+            '"description":"2-3 krótkie zdania z galaktycznej encyklopedii (~220 znaków) nawiązujące do prawdziwego zastosowania przedmiotu"}'
+        )
 
     messages = [{
         "role": "user",
@@ -418,16 +318,18 @@ Zwróć DOKŁADNIE taki format JSON:
         "images": [image_b64]
     }]
 
-    response = requests.post(
+    response = _SESSION.post(
         _normalize_ollama_url(OLLAMA_URL),
         json={
             "model": OLLAMA_MODEL,
             "messages": messages,
             "stream": False,
             "format": "json",
+            "keep_alive": OLLAMA_KEEP_ALIVE,
             "options": {
-                "temperature": 0.1,
-                "num_predict": 120
+                "temperature": 0.55,
+                "num_ctx": OLLAMA_NUM_CTX,
+                "num_predict": 240,
             }
         },
         timeout=(3, 90)
@@ -442,43 +344,62 @@ Zwróć DOKŁADNIE taki format JSON:
 
     text = text.replace("```json", "").replace("```", "").strip()
 
+    parsed = {}
     try:
         parsed = json.loads(text)
-        item = str(parsed.get("item", "")).strip()
-        sentence = str(parsed.get("sentence", "")).strip()
-        bonus_xp = int(parsed.get("bonus_xp", 0))
     except Exception:
-        sentence = text.split("\n")[0].strip()
-        item = (
-            sentence
-            .replace("Na zdjęciu znajduje się ", "")
-            .replace("Na zdjęciu jest ", "")
-            .replace("Zeskanowany przedmiot to ", "")
-            .replace("The photo shows ", "")
-            .replace("The scanned item is ", "")
-            .strip()
-            .rstrip(".")
-        )
+        parsed = {}
+
+    if not isinstance(parsed, dict):
+        parsed = {}
+
+    item = str(parsed.get("item", "")).strip()
+    description = str(parsed.get("description") or parsed.get("sentence") or "").strip()
+    name = str(parsed.get("name", "")).strip()
+    power = str(parsed.get("power", "")).strip()
+    try:
+        bonus_xp = int(parsed.get("bonus_xp", 0) or 0)
+    except (TypeError, ValueError):
         bonus_xp = 0
 
-    if sentence:
-        sentence_parts = [s.strip() for s in sentence.split(". ") if s.strip()]
-        if sentence_parts:
-            sentence = sentence_parts[0]
-            if not sentence.endswith("."):
-                sentence += "."
+    if not description and text:
+        description = text.split("\n")[0].strip()
 
-    if not item or item.lower() in ("nieznany", "nieznany artefakt", "brak", "obiekt", "unknown", "unknown artifact", "none", "object"):
+    if not item or item.lower() in (
+        "nieznany", "nieznany artefakt", "brak", "obiekt",
+        "unknown", "unknown artifact", "none", "object",
+    ):
         item = "Identified object" if is_en else "Zidentyfikowany przedmiot"
+
+    if not name:
+        name = item.capitalize()
+
+    if not power:
+        power = (
+            f"Reveals hidden galactic clues whenever you examine a {item.lower()}."
+            if is_en
+            else f"Odkrywa tajemne kosmiczne sekrety za każdym razem, gdy zbadasz obiekt: {item.lower()}."
+        )
+
+    rarity, xp = _normalize_rarity_and_xp(
+        parsed.get("rarity", "Common" if is_en else "Pospolity"),
+        parsed.get("xp", 120),
+        is_en,
+        strict=False,
+    )
 
     if user_guess and bonus_xp == 0:
         ug = user_guess.strip().lower()
-        if ug and (ug in item.lower() or ug in sentence.lower()):
+        if ug and (ug in item.lower() or ug in description.lower() or ug in name.lower()):
             bonus_xp = 100
 
     return {
         "item": item,
-        "sentence": sentence,
-        "bonus_xp": bonus_xp
+        "name": name,
+        "rarity": rarity,
+        "power": power,
+        "xp": xp,
+        "bonus_xp": bonus_xp,
+        "description": description,
+        "sentence": description,
     }
-

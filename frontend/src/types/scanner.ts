@@ -15,6 +15,7 @@ export type ScanStage =
   | "error";
 
 export type Detection = {
+  model?: string;
   x1: number;
   y1: number;
   x2: number;

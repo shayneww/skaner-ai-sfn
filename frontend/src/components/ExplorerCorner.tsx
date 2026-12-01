@@ -63,12 +63,16 @@ function FactCarousel({ onDone }: { onDone: () => void }) {
   const explorerFacts = t.corner.explorerFacts;
   const [factIndex, setFactIndex] = useState(0);
   const seen = useRef(new Set([0]));
+  const completedRef = useRef(false);
   const fact = explorerFacts[factIndex];
 
   const next = () => {
     const nextIndex = (factIndex + 1) % explorerFacts.length;
     seen.current.add(nextIndex);
-    if (seen.current.size === explorerFacts.length) onDone();
+    if (seen.current.size === explorerFacts.length && !completedRef.current) {
+      completedRef.current = true;
+      onDone();
+    }
     setFactIndex(nextIndex);
     speech.enterStage(`corner-fact-${nextIndex}`);
     void speak(explorerFacts[nextIndex].text);
@@ -408,9 +412,12 @@ export function ExplorerCorner() {
   const cornerTabs = t.corner.tabs;
   const [activeTab, setActiveTab] = useState<CornerTab>("lessons");
   const [badges, setBadges] = useState<CornerTab[]>([]);
+  const earnedBadgesRef = useRef<Set<CornerTab>>(new Set());
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const earnBadge = (tab: CornerTab) => {
+    if (earnedBadgesRef.current.has(tab)) return;
+    earnedBadgesRef.current.add(tab);
     playMagic();
     setBadges((current) =>
       current.includes(tab) ? current : [...current, tab],

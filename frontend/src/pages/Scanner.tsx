@@ -38,6 +38,7 @@ import {
 import { ScienceIllustration } from "../components/ScienceIllustration";
 import { yoloModels } from "../constants/models";
 import {
+  addChallengeBonus,
   addInteractionBonus,
   checkPredictionAnswer,
   getArtifactXp,
@@ -55,21 +56,6 @@ import {
   wait,
 } from "../utils/scanner";
 import { translations, useLanguage, type Language } from "../utils/i18n";
-
-const HEATMAP_QUIZ_FEEDBACK_MS = 3600;
-
-const heatmapQuizOptions = [
-  {
-    id: "important-areas",
-    label: "🔥 Obszary obrazu, które najbardziej wpłynęły na decyzję AI",
-  },
-  {
-    id: "cold-object",
-    label: "❄️ Fizyczną temperaturę powierzchni przedmiotu",
-  },
-  { id: "object-weight", label: "⚖️ Masę i wagę zeskanowanego obiektu" },
-  { id: "xp-points", label: "⭐ Punkty bonusowe dla gracza" },
-] as const;
 
 // Mina robota-przewodnika dla każdego etapu misji.
 const stageMoods: Record<ScanStage, MascotMood> = {
@@ -541,9 +527,6 @@ export default function Scanner() {
     null,
   );
   const [cardCountdown, setCardCountdown] = useState<number | null>(null);
-  const [shuffledHeatmapOptions, setShuffledHeatmapOptions] = useState<
-    { id: string; label: string }[]
-  >(() => [...t.scanner.heatmapQuizOptions]);
   const [stageFlashKey, setStageFlashKey] = useState(0);
   const [titlePopKey, setTitlePopKey] = useState(0);
   const [predictionInput, setPredictionInput] = useState("");
@@ -552,14 +535,6 @@ export default function Scanner() {
     useState<PredictionCheckResult | null>(null);
   const [predictionFeedback, setPredictionFeedback] = useState("");
   const [predictionSubmitted, setPredictionSubmitted] = useState(false);
-  const [selectedHeatmapAnswer, setSelectedHeatmapAnswer] = useState<
-    string | null
-  >(null);
-  const [heatmapQuizResult, setHeatmapQuizResult] = useState<boolean | null>(
-    null,
-  );
-  const [heatmapQuizFeedback, setHeatmapQuizFeedback] = useState("");
-  const [heatmapQuizSubmitted, setHeatmapQuizSubmitted] = useState(false);
   const [bonusXp, setBonusXp] = useState(0);
   const [activeChallenge, setActiveChallenge] = useState<ChallengeStage | null>(
     null,
@@ -590,19 +565,14 @@ export default function Scanner() {
   const isPausedRef = useRef(false);
   const isScanningRef = useRef(false);
   const predictionResolverRef = useRef<((answer: string) => void) | null>(null);
-  const heatmapQuizResolverRef = useRef<(() => void) | null>(null);
-  const heatmapQuizTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
   const predictionSubmittedRef = useRef(false);
   const predictionScoredRef = useRef(false);
-  const heatmapQuizScoredRef = useRef(false);
   const bonusXpRef = useRef(0);
   const leaderboardSubmittedRef = useRef(false);
   const leaderboardRequestInFlightRef = useRef(false);
 
   const screenMode = getScreenMode(hasStarted, processStage);
-  const isEducationStage = processStage === "prediction" || processStage === "heatmap_quiz";
+  const isEducationStage = processStage === "prediction";
   const showStageIntroduction = !isEducationStage || educationViewForStage !== processStage;
   const missionStepIndex = getMissionStepIndex(screenMode, processStage);
 
@@ -649,13 +619,6 @@ export default function Scanner() {
     setTitlePopKey((k) => k + 1);
   }, []);
 
-  const clearHeatmapQuizTimeout = useCallback(() => {
-    if (heatmapQuizTimeoutRef.current) {
-      clearTimeout(heatmapQuizTimeoutRef.current);
-      heatmapQuizTimeoutRef.current = null;
-    }
-  }, []);
-
   const flowGenerationRef = useRef(0);
   const scanAbortRef = useRef<AbortController | null>(null);
 
@@ -664,24 +627,13 @@ export default function Scanner() {
     scanAbortRef.current?.abort();
     scanAbortRef.current = null;
     speech.reset();
-    clearHeatmapQuizTimeout();
     predictionResolverRef.current?.("");
-    heatmapQuizResolverRef.current?.();
     challengeResolverRef.current?.(false);
     setPredictionInput("");
     setPredictionAnswer("");
     setPredictionResult(null);
     setPredictionFeedback("");
     setPredictionSubmitted(false);
-    setSelectedHeatmapAnswer(null);
-    setHeatmapQuizResult(null);
-    setHeatmapQuizFeedback("");
-    setHeatmapQuizSubmitted(false);
-    setShuffledHeatmapOptions(
-      [...(globalThis.__i18n?.scanner.heatmapQuizOptions ?? heatmapQuizOptions)].sort(
-        () => Math.random() - 0.5,
-      ),
-    );
     setBonusXp(0);
     setActiveChallenge(null);
     setScanView("intro");
@@ -691,28 +643,35 @@ export default function Scanner() {
     challengeResolverRef.current = null;
     predictionSubmittedRef.current = false;
     predictionScoredRef.current = false;
-    heatmapQuizScoredRef.current = false;
     predictionResolverRef.current = null;
-    heatmapQuizResolverRef.current = null;
     bonusXpRef.current = 0;
     leaderboardSubmittedRef.current = false;
     leaderboardRequestInFlightRef.current = false;
-  }, [clearHeatmapQuizTimeout]);
+  }, []);
 
   const addEducationBonus = useCallback(() => {
     bonusXpRef.current = addInteractionBonus(bonusXpRef.current);
     setBonusXp(bonusXpRef.current);
   }, []);
 
-  const waitForScienceChallenge = useCallback((stage: ChallengeStage) => {
-    setActiveChallenge(stage);
-    return new Promise<void>((resolve) => {
-      challengeResolverRef.current = () => {
-        setActiveChallenge(null);
-        resolve();
-      };
-    });
+  const addChallengeEducationBonus = useCallback(() => {
+    bonusXpRef.current = addChallengeBonus(bonusXpRef.current);
+    setBonusXp(bonusXpRef.current);
   }, []);
+
+  const waitForScienceChallenge = useCallback(
+    (stage: ChallengeStage) => {
+      setActiveChallenge(stage);
+      return new Promise<void>((resolve) => {
+        challengeResolverRef.current = (correct: boolean) => {
+          if (correct) addChallengeEducationBonus();
+          setActiveChallenge(null);
+          resolve();
+        };
+      });
+    },
+    [addChallengeEducationBonus],
+  );
 
   const completeScienceChallenge = useCallback((correct: boolean) => {
     const resolve = challengeResolverRef.current;
@@ -777,74 +736,6 @@ export default function Scanner() {
       );
     },
     [addEducationBonus],
-  );
-
-  const waitForHeatmapQuizAnswer = useCallback(() => {
-    setIsStageActive(true);
-    setSelectedHeatmapAnswer(null);
-    setHeatmapQuizResult(null);
-    setHeatmapQuizFeedback("");
-    setHeatmapQuizSubmitted(false);
-    setShuffledHeatmapOptions(
-      [...(globalThis.__i18n?.scanner.heatmapQuizOptions ?? heatmapQuizOptions)].sort(
-        () => Math.random() - 0.5,
-      ),
-    );
-    setProcessStage("heatmap_quiz");
-    setStageDetail(
-      globalThis.__i18n?.scanner.waitHeatmapDetail ??
-        "Kolorowa mapa pokaże, na co patrzyła AI podczas decyzji.",
-    );
-    bumpStageTransition("heatmap_quiz");
-
-    return new Promise<void>((resolve) => {
-      heatmapQuizResolverRef.current = resolve;
-    });
-  }, [bumpStageTransition]);
-
-  const handleHeatmapQuizAnswer = useCallback(
-    (answerId: string) => {
-      if (heatmapQuizScoredRef.current) return;
-
-      const isCorrect = answerId === "important-areas";
-      heatmapQuizScoredRef.current = true;
-      setHeatmapQuizSubmitted(true);
-      setSelectedHeatmapAnswer(answerId);
-      setHeatmapQuizResult(isCorrect);
-
-      if (isCorrect) {
-        globalThis.__sfx?.playSuccess?.();
-        addEducationBonus();
-        setHeatmapQuizFeedback(
-          globalThis.__i18n?.scanner.heatmapFeedbackCorrect ??
-            "🎉 Tak! Mapa pokazuje ważne miejsca obrazu. +25 XP",
-        );
-      } else {
-        globalThis.__sfx?.playError?.();
-        setHeatmapQuizFeedback(
-          globalThis.__i18n?.scanner.heatmapFeedbackWrong ??
-            "✨ Blisko! Mapa pokazuje miejsca ważne dla decyzji AI.",
-        );
-      }
-
-      clearHeatmapQuizTimeout();
-      const generation = flowGenerationRef.current;
-      void speak(
-        isCorrect
-          ? (globalThis.__i18n?.scanner.heatmapTtsCorrect ??
-              "Świetna odpowiedź.")
-          : (globalThis.__i18n?.scanner.heatmapTtsWrong ?? "Dobra próba."),
-        "heatmap-answer",
-        { replace: true },
-      );
-      heatmapQuizTimeoutRef.current = setTimeout(() => {
-        if (generation !== flowGenerationRef.current) return;
-        heatmapQuizResolverRef.current?.();
-        heatmapQuizResolverRef.current = null;
-        heatmapQuizTimeoutRef.current = null;
-      }, HEATMAP_QUIZ_FEEDBACK_MS);
-    },
-    [addEducationBonus, clearHeatmapQuizTimeout],
   );
 
   const submitLeaderboardEntry = useCallback(
@@ -1105,10 +996,7 @@ export default function Scanner() {
     () => () => {
       flowGenerationRef.current += 1;
       scanAbortRef.current?.abort();
-      if (heatmapQuizTimeoutRef.current)
-        clearTimeout(heatmapQuizTimeoutRef.current);
       predictionResolverRef.current?.("");
-      heatmapQuizResolverRef.current?.();
       challengeResolverRef.current?.(false);
       speech.reset();
     },
@@ -1370,7 +1258,6 @@ export default function Scanner() {
           scanStageDurationsMs.yoloResult,
         );
         assertCurrent();
-        await waitForHeatmapQuizAnswer();
 
         const gradcamDuration = data.explanation_image
           ? scanStageDurationsMs.gradcamResult
@@ -1519,7 +1406,6 @@ export default function Scanner() {
       bumpStageTransition,
       waitForPredictionAnswer,
       scorePredictionAnswer,
-      waitForHeatmapQuizAnswer,
       submitLeaderboardEntry,
       waitForScienceChallenge,
     ],
@@ -1697,9 +1583,6 @@ export default function Scanner() {
       setAuthor(nextDict.scanner.defaultAuthor);
       authorRef.current = nextDict.scanner.defaultAuthor;
     }
-    setShuffledHeatmapOptions(
-      [...nextDict.scanner.heatmapQuizOptions].sort(() => Math.random() - 0.5),
-    );
     if (!hasStarted) {
       setStageDetail(nextDict.stageMessages.idle);
     }
@@ -2062,62 +1945,6 @@ export default function Scanner() {
                         )}
                         <strong>{predictionFeedback}</strong>
                       </div>
-                    </div>
-                  )}
-
-                  {processStage === "heatmap_quiz" && !showStageIntroduction && (
-                    <div className="education-interaction-card heatmap-quiz-card">
-                      {!heatmapQuizSubmitted && (
-                        <>
-                      <div className="education-orbit-icon" aria-hidden="true">
-                        🔥
-                      </div>
-                      <div
-                        className="heatmap-quiz-options"
-                        role="group"
-                        aria-label={t.ui.heatmapQuizAria}
-                      >
-                        {shuffledHeatmapOptions.map((option) => {
-                          const isSelected =
-                            selectedHeatmapAnswer === option.id;
-                          const isCorrectAnswer =
-                            option.id === "important-areas";
-                          const optionClass = [
-                            "heatmap-quiz-option",
-                            isSelected ? "is-selected" : "",
-                            heatmapQuizSubmitted && isCorrectAnswer
-                              ? "is-correct"
-                              : "",
-                            isSelected && heatmapQuizResult === false
-                              ? "is-wrong"
-                              : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" ");
-
-                          return (
-                            <button
-                              key={option.id}
-                              type="button"
-                              className={optionClass}
-                              onClick={() => handleHeatmapQuizAnswer(option.id)}
-                              disabled={heatmapQuizSubmitted}
-                              aria-pressed={isSelected}
-                            >
-                              {option.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                        </>
-                      )}
-                      {heatmapQuizFeedback && (
-                        <p
-                          className={`quiz-feedback ${heatmapQuizResult ? "is-correct" : ""}`}
-                        >
-                          <strong>{heatmapQuizFeedback}</strong>
-                        </p>
-                      )}
                     </div>
                   )}
 

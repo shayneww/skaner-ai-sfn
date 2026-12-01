@@ -209,7 +209,7 @@ test("actual scan orchestration preserves stage order through ranking, reset and
     authorRef: { current: "Odkrywca" },
     submitLeaderboardEntry: async (artifact) => { rankings.push(artifact.xp); },
   });
-  const expected = ["prediction", "scanning", "yolo_result", "heatmap_quiz", "gradcam_result", "activation_grid", "gemini_result", "card_result"];
+  const expected = ["prediction", "scanning", "yolo_result", "gradcam_result", "activation_grid", "gemini_result", "card_result"];
   for (let scan = 0; scan < 2; scan++) {
     setStage("waiting");
     await speech.whenIdle();
@@ -224,7 +224,7 @@ test("actual scan orchestration preserves stage order through ranking, reset and
   assert.deepEqual(stages, [...["waiting", "object_detected", ...expected], ...["waiting", "object_detected", ...expected]]);
   assert.deepEqual(requests, ["/api/detect?model_name=yolox_tiny", "/api/detect?model_name=yolox_tiny"]);
   assert.deepEqual(rankings, [120, 120]);
-  assert.equal(lines.length, 14);
+  assert.equal(lines.length, 12);
 });
 
 test("reset during an awaited transition prevents stale stage and ranking updates", async () => {
@@ -245,31 +245,6 @@ test("reset during an awaited transition prevents stale stage and ranking update
   resume("telefon");
   await pending;
   assert.deepEqual(stages, []);
-});
-
-test("quiz duplicate clicks award once and audio never delays its feedback timer", async () => {
-  let finishAudio, timer;
-  const audio = new Promise((resolve) => { finishAudio = resolve; });
-  const generation = { current: 1 };
-  let bonuses = 0, transitions = 0, utterances = 0;
-  const answer = callback("handleHeatmapQuizAnswer", {
-    heatmapQuizScoredRef: { current: false }, flowGenerationRef: generation,
-    setHeatmapQuizSubmitted: noop, setSelectedHeatmapAnswer: noop, setHeatmapQuizResult: noop,
-    addEducationBonus: () => bonuses++, setHeatmapQuizFeedback: noop, clearHeatmapQuizTimeout: noop,
-    speak: () => { utterances++; return audio; },
-    heatmapQuizTimeoutRef: { current: null }, heatmapQuizResolverRef: { current: () => transitions++ },
-    HEATMAP_QUIZ_FEEDBACK_MS: 1600, setTimeout: (fn) => { timer = fn; },
-  });
-  answer("important-areas");
-  answer("important-areas");
-  timer();
-  assert.equal(bonuses, 1);
-  assert.equal(utterances, 1);
-  assert.equal(transitions, 1);
-  generation.current++;
-  finishAudio();
-  await audio;
-  assert.equal(transitions, 1);
 });
 
 function controlledScan(overrides = {}) {
@@ -437,23 +412,6 @@ test("reset cancels visual timers immediately", async (t) => {
   controller.abort();
   await assert.rejects(transition, { name: "AbortError" });
   t.mock.timers.tick(120000);
-});
-
-test("heatmap timeout from a reset scan cannot resolve the next quiz", () => {
-  let timer, advanced = false;
-  const generation = { current: 1 };
-  const answer = callback("handleHeatmapQuizAnswer", {
-    heatmapQuizScoredRef: { current: false }, flowGenerationRef: generation,
-    setHeatmapQuizSubmitted: noop, setSelectedHeatmapAnswer: noop, setHeatmapQuizResult: noop,
-    addEducationBonus: noop, setHeatmapQuizFeedback: noop, clearHeatmapQuizTimeout: noop,
-    speak: () => new Promise(() => {}), heatmapQuizTimeoutRef: { current: null },
-    heatmapQuizResolverRef: { current: () => { advanced = true; } },
-    HEATMAP_QUIZ_FEEDBACK_MS: 1600, setTimeout: (fn) => { timer = fn; },
-  });
-  answer("important-areas");
-  generation.current++;
-  timer();
-  assert.equal(advanced, false);
 });
 
 test("capture waits for a camera frame and cannot replace an active scan", () => {

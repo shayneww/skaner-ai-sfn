@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional author-attribution terms: see NOTICE in the repository root.
-import type { ArtifactCard, ScanResult } from "../types/scanner";
+import type { ArtifactCard, ScanResult } from "../types/scanner.ts";
+import { yoloLabelDictionary } from "./scanner.ts";
 
 export type PredictionCheckResult = "correct" | "incorrect" | "unknown";
 
@@ -56,22 +57,71 @@ const normalizeQuizText = (value: string) => value
   .trim()
   .replace(/\s+/g, " ");
 
-/** Check the child's answer against the primary YOLO label (accepting both PL and EN), independently of the LLM. */
+const UNKNOWN_DETECTION_LABELS = new Set([
+  "unknown",
+  "nieznany",
+  "nieznany artefakt",
+  "unknown artifact",
+  "identified object",
+  "zidentyfikowany przedmiot",
+]);
+
+/**
+ * Check the child's answer against the primary detection label (accepting both PL and EN):
+ * - First matches rich synonym lists in acceptedPredictionAnswers (10 popular quiz classes),
+ * - Then matches all 80 COCO classes from yoloLabelDictionary (PL + EN),
+ * - For Vision Fallback detections (model === "ollama_vision"), matches normalized label or word overlap.
+ */
 export function checkPredictionAnswer(answer: string, scanResult: ScanResult): PredictionCheckResult {
-  const label = scanResult.detections?.[0]?.label;
+  const detection = scanResult.detections?.[0];
+  const label = detection?.label;
   if (!label) return "unknown";
-  const entry = acceptedPredictionAnswers[normalizeQuizText(label)];
-  if (!entry) return "unknown";
+
+  const normalizedLabel = normalizeQuizText(label);
+  if (!normalizedLabel || UNKNOWN_DETECTION_LABELS.has(normalizedLabel)) return "unknown";
+
   const normalizedAnswer = normalizeQuizText(answer);
-  if (!normalizedAnswer) return "incorrect";
-  const allAccepted = [...entry.pl, ...entry.en];
-  return allAccepted.some((accepted) => normalizeQuizText(accepted) === normalizedAnswer)
-    ? "correct"
-    : "incorrect";
+
+  // 1. Rich synonym list for core quiz classes
+  const entry = acceptedPredictionAnswers[normalizedLabel];
+  if (entry) {
+    if (!normalizedAnswer) return "incorrect";
+    const allAccepted = [...entry.pl, ...entry.en];
+    return allAccepted.some((accepted) => normalizeQuizText(accepted) === normalizedAnswer)
+      ? "correct"
+      : "incorrect";
+  }
+
+  // 2. Full 80-class COCO dual-language dictionary
+  const cocoEntry = yoloLabelDictionary[label.toLowerCase()] ?? yoloLabelDictionary[normalizedLabel];
+  if (cocoEntry) {
+    if (!normalizedAnswer) return "incorrect";
+    const accepted = [normalizedLabel, normalizeQuizText(cocoEntry.pl), normalizeQuizText(cocoEntry.en)];
+    return accepted.includes(normalizedAnswer) ? "correct" : "incorrect";
+  }
+
+  // 3. Vision Fallback detection (free-form PL or EN label identified by vision model)
+  if (detection?.model === "ollama_vision") {
+    if (!normalizedAnswer) return "incorrect";
+    if (normalizedAnswer === normalizedLabel) return "correct";
+    if (normalizedAnswer.length >= 3 && (normalizedLabel.includes(normalizedAnswer) || normalizedAnswer.includes(normalizedLabel))) {
+      return "correct";
+    }
+    return "incorrect";
+  }
+
+  return "unknown";
 }
 
-/** Award one main interaction; the two interactions can contribute at most 50 XP. */
-export const addInteractionBonus = (bonusXp: number) => Math.min(50, bonusXp + 25);
+export const MAX_MISSION_BONUS_XP = 75;
+
+/** Award prediction hypothesis bonus (+25 XP), capped at MAX_MISSION_BONUS_XP. */
+export const addInteractionBonus = (bonusXp: number, amount = 25) =>
+  Math.min(MAX_MISSION_BONUS_XP, bonusXp + amount);
+
+/** Award solved science challenge bonus (+10 XP each), capped at MAX_MISSION_BONUS_XP. */
+export const addChallengeBonus = (bonusXp: number) =>
+  Math.min(MAX_MISSION_BONUS_XP, bonusXp + 10);
 
 /** Preserve backend card XP; use zero consistently when no card XP is available. */
 export const getArtifactXp = (artifact?: ArtifactCard | null) => artifact?.xp ?? 0;
