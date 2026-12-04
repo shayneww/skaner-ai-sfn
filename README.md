@@ -355,17 +355,12 @@ docker compose run --rm --no-deps -e DATA_DIR=/tmp/skaner-tests `
 - Karty zawierają fantastyczne treści generowane przez AI i mogą zawierać błędy.
 - Automatyczne zdjęcie opiera się na różnicach między klatkami i bezruchu;
   nie potwierdza semantycznie obecności konkretnego przedmiotu.
-- Standardowy obraz backendu instaluje PyTorch CPU. Kod zawiera wybór CUDA
-  dla odpowiednio przygotowanego środowiska, ale Compose nie konfiguruje GPU.
 - Ranking jest plikiem JSON, bez transakcyjnej bazy danych i mechanizmu
-  rozstrzygania równoczesnych zapisów. Backend jest uruchamiany z jednym workerem.
+  rozstrzygania równoczesnych zapisów.
 - API nie zawiera logowania ani autoryzacji zapisu rankingu; obecna konfiguracja
   jest przeznaczona do lokalnego stanowiska demonstracyjnego.
-- Bez Gemini przetwarzanie może korzystać z lokalnej Ollama. Przy włączonym
-  Gemini żądania trafiają do zewnętrznej usługi; ścieżka identyfikacji
-  nieznanego przedmiotu może przesłać także zdjęcie.
-- Ranking przechowuje zdjęcia i pseudonimy uczestników. Kod nie zawiera
-  automatycznej polityki ich usuwania. Błąd narracji nie zatrzymuje całej misji.
+- Ranking przechowuje zdjęcia i pseudonimy uczestników, a kod nie zawiera
+  automatycznej polityki ich usuwania.
 
 ## Licencja
 
