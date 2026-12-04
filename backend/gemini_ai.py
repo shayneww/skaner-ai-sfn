@@ -12,7 +12,7 @@ def _is_valid_gemini_key(raw_key: str | None) -> bool:
     if not raw_key:
         return False
     k = raw_key.strip()
-    return bool(k and " " not in k and not k.startswith("xd") and len(k) >= 20)
+    return bool(k and " " not in k and len(k) >= 20)
 
 _raw_gemini_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=_raw_gemini_key.strip()) if _is_valid_gemini_key(_raw_gemini_key) else None

@@ -1,7 +1,6 @@
 # Docker lokalnie
 
-Pełna instrukcja dla nowej osoby — pobranie osobnej gałęzi autora,
-instalacja narzędzi, edycja i commity: [START-HERE.pl.md](START-HERE.pl.md).
+Pełny opis architektury, zmiennych środowiskowych i API znajduje się w [README.md](README.md).
 
 Wymagany Docker Desktop z kontenerami Linux. Uruchom z katalogu projektu:
 
@@ -19,11 +18,11 @@ Kamera poza localhost wymaga HTTPS i zgody przeglądarki.
 Opcjonalnie skopiuj `.env.example` do `.env` i ustaw port, model lub klucze.
 Compose czyta plik `.env` w katalogu głównym, nie `backend/.env`.
 Bez Gemini działa Ollama. Odczyt działa lokalnie przez Supertonic 3
-(SDK Python 1.3.1), po polsku, domyślnie głosem `F1`.
+(SDK Python 1.3.1), po polsku i po angielsku, domyślnie głosem `F1`.
 `SUPERTONIC_VOICE` pozwala wybrać `F1`–`F5` lub `M1`–`M5`.
 Pierwszy odczyt pobiera model do `/data/supertonic3` w wolumenie `backend_data`;
 kolejne odczyty i restarty korzystają z zapisanych plików.
-Endpoint `/api/tts?text=...` zwraca WAV i przyjmuje maksymalnie 2000 znaków.
+Endpoint `/api/tts?text=...&lang=pl|en` zwraca WAV i przyjmuje maksymalnie 2000 znaków.
 Frontend odtwarza wyłącznie audio z Supertonic; przy błędzie odczyt jest pomijany.
 Klucze nie są kopiowane do obrazów.
 

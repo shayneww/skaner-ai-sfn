@@ -1,6 +1,6 @@
 ```yaml
 file: README.md
-updated: 2026-11-30
+updated: 2026-12-04
 scope: opis projektu, zespół, architektura, uruchomienie i ograniczenia
 ```
 
@@ -29,16 +29,25 @@ Informacje o autorach są także w [AUTHORS.md](AUTHORS.md) i w sekcji
 
 ## Funkcje
 
+- Dwujęzyczny interfejs (**Polski / English**) przełączany w menu początkowym —
+  obejmuje wszystkie komunikaty UI, dwujęzyczne słowniki klas YOLO, narrację TTS
+  oraz język generowanych Kart Odkrywców (bez tłumaczenia wcześniej zapisanych
+  kart w rankingu).
 - Podgląd kamery i automatyczne wykonanie zdjęcia po wykryciu ruchu,
   a następnie ustabilizowaniu obrazu.
 - Wybór jednego z trzech detektorów: YOLOv8n, YOLO11n lub YOLOX-Tiny.
 - Wynik rozpoznania z etykietą, ramką obiektu i wskaźnikiem pewności.
-- Mapa EigenCAM z możliwością porównania jej ze zdjęciem.
+- Mapa EigenCAM z interaktywnym suwakiem porównania ze zdjęciem i quizem.
 - Przewidywanie nazwy przedmiotu oraz zadania o pikselach, warstwach sieci,
   pewności modelu, mapach aktywacji i halucynacjach AI.
-- Generowanie nazwy, opisu, rzadkości i fantastycznej mocy znaleziska.
-- Polska narracja przez Supertonic 3 oraz efekty dźwiękowe Web Audio.
-- Karty Odkrywców, punkty XP, pseudonimy uczestników i Ranking Odkrywców.
+- Generowanie kosmicznej nazwy, opisu, rzadkości i fantastycznej mocy znaleziska
+  (zarówno dla detekcji YOLO, jak i w ścieżce wizyjnego fallbacku dla obiektów
+  spoza 80 klas COCO).
+- Lokalna narracja po polsku i angielsku przez Supertonic 3 oraz efekty
+  dźwiękowe Web Audio.
+- Karty Odkrywców, punkty XP, pseudonimy uczestników i Ranking Odkrywców
+  z płynną nawigacją na jednym monitorze i podświetleniem świeżo zeskanowanego
+  skarbu.
 
 ### Przebieg misji
 
@@ -53,10 +62,12 @@ Karta jest zapisywana automatycznie po jej pokazaniu, z aktualnym pseudonimem
 (domyślnie „Odkrywca”). Formularz pozwala także potwierdzić zapis lub ponowić
 nieudaną próbę. Wraz z kartą do rankingu trafia wykonane zdjęcie.
 
-Wynik XP to punkty karty zwrócone przez backend oraz maksymalnie 50 XP za
-dwie główne interakcje: poprawne przewidywanie przedmiotu i quiz o mapie ciepła,
-po 25 XP. Pole `bonus_xp` zwracane przez LLM nie jest
-doliczane do rankingu. Dodatkowe zadania edukacyjne nie zwiększają tego bonusu.
+Wynik XP to punkty karty zwrócone przez backend (w przedziałach rzadkości
+50–500 XP) oraz maksymalnie **75 XP** bonusu edukacyjnego: **+25 XP** za trafne
+przewidywanie przedmiotu (dla wszystkich 80 klas COCO w języku polskim
+i angielskim oraz obiektów zidentyfikowanych przez fallback wizyjny) oraz po
+**+10 XP** za każde rozwiązane interaktywne zadanie naukowe (do 5 zadań).
+Pole `bonus_xp` zwracane przez LLM nie jest doliczane do rankingu.
 
 ## Architektura
 
@@ -66,7 +77,7 @@ doliczane do rankingu. Dodatkowe zadania edukacyjne nie zwiększają tego bonusu
 | Backend | Python 3.12, FastAPI, Pydantic | API detekcji, generowanie kart, EigenCAM, synteza mowy i zapis wyników. |
 | Analiza obrazu | PyTorch, Ultralytics, LibreYOLO, OpenCV, `grad-cam` | Detekcja obiektów i obliczanie map EigenCAM. |
 | Modele językowe | Gemini API, Ollama z Gemma 3 | Generowanie opisów i dodatkowa identyfikacja obrazu. |
-| Lektor | Supertonic 3, ONNX Runtime | Lokalna synteza polskiej mowy. |
+| Lektor | Supertonic 3, ONNX Runtime | Lokalna synteza mowy (PL i EN). |
 | Udostępnianie | Nginx, Docker Compose | Serwowanie frontendu i przekazywanie żądań API do backendu. |
 | Dane | JSON i pliki obrazów | Ranking w `leaderboard.json`, zdjęcia w `static/images/`. |
 
@@ -120,7 +131,8 @@ budowania i lokalnego rozwoju.
 
 1. `Scanner.tsx` pobiera obraz z kamery i wykonuje zdjęcie JPEG po wykryciu
    stabilizacji. Przeglądarka wysyła je jako multipart do
-   `POST /api/detect`, wraz z identyfikatorem modelu i przewidywaniem uczestnika.
+   `POST /api/detect`, wraz z identyfikatorem modelu, przewidywaniem uczestnika
+   i aktywnym językiem (`lang`).
 2. `main.py` wywołuje adapter detektora. `yolo_ai.py` obsługuje YOLOv8n
    i YOLO11n, a `yolox_ai.py` obsługuje YOLOX-Tiny. Wynik zawiera etykiety,
    współrzędne ramek i wskaźniki pewności.
@@ -171,12 +183,15 @@ przetwarzanie zdjęcia przez wszystkie modele.
 | EigenCAM dla YOLOX-Tiny | Ten sam model YOLOX-Tiny | Aktywacje przestrzenne warstwy `C3_n4`. |
 | Generowanie tekstu i identyfikacja | Gemini 2.5 Flash-Lite | Usługa zewnętrzna, opcjonalny `GEMINI_API_KEY`. |
 | Lokalny model językowo-wizyjny | Gemma 3 / `gemma3:4b` | Obsługiwany przez Ollama. |
-| Polska narracja | Supertonic 3 / `supertonic-3` | Model pobierany przy pierwszym użyciu i przechowywany w wolumenie. |
+| Narracja (PL / EN) | Supertonic 3 / `supertonic-3` | Model pobierany przy pierwszym użyciu i przechowywany w wolumenie. |
 
-Zwykła karta jest generowana najpierw przez Gemini, a po błędzie przez Ollama.
-Jeśli detektor nie rozpozna przedmiotu, backend próbuje identyfikacji obrazu
-najpierw przez Ollama, następnie przez Gemini. W ścieżce generowania karty
-istnieje także prosty opis zastępczy oparty na etykiecie detekcji.
+Zwykła karta jest generowana najpierw przez Gemini, a po błędzie przez Ollama
+(w trybie tekstowym po etykiecie YOLO dla szybkiej odpowiedzi). Jeśli detektor
+nie rozpozna przedmiotu, backend uruchamia ścieżkę wizyjnego fallbacku
+(najpierw przez Ollama ze skalowaniem obrazu do max 512 px, następnie przez
+Gemini), która w jednym zapytaniu rozpoznaje obiekt i generuje pełną kosmiczną
+Kartę Odkrywcy w wybranym języku. W razie niedostępności obu usług istnieje
+prosty opis zastępczy oparty na etykiecie detekcji.
 
 ## Uruchomienie przez Docker
 
@@ -212,9 +227,6 @@ z przypiętej rewizji i z kontrolą SHA-256. Ollama pobiera Gemma przy pierwszym
 starcie, a Supertonic — przy pierwszej syntezie mowy. Ten etap może potrwać.
 
 Szczegółowa obsługa Dockera: [DOCKER.md](DOCKER.md).
-Rozbudowana instrukcja konfiguracji i pracy z projektem:
-[START-HERE.pl.md](START-HERE.pl.md). Jej część dotycząca Git opisuje
-osobną gałąź roboczą; szybki start powyżej dotyczy domyślnej gałęzi repozytorium.
 
 ### Konfiguracja
 
@@ -262,11 +274,11 @@ Poniższe ścieżki są dostępne pod adresem frontendu:
 
 | Metoda | Ścieżka | Działanie |
 | --- | --- | --- |
-| `GET` | `/api/status` | Sprawdzenie odpowiedzi backendu; nie testuje wszystkich modeli. |
-| `POST` | `/api/detect?model_name=yolov8` | Analiza zdjęcia: multipart `file` i opcjonalne `user_guess`. |
-| `GET` | `/api/leaderboard` | Pobranie zapisanych kart w polu `recent_artifacts`. |
+| `GET` | `/api/status?lang=pl\|en` | Sprawdzenie odpowiedzi backendu; nie testuje wszystkich modeli. |
+| `POST` | `/api/detect?model_name=yolov8` | Analiza zdjęcia: multipart `file`, opcjonalne `user_guess` oraz `lang` (`pl` / `en`). |
+| `GET` | `/api/leaderboard` | Pobranie wszystkich zapisanych kart w polu `recent_artifacts` (bez sztywnego limitu 50 wpisów). |
 | `POST` | `/api/leaderboard/add` | Zapis karty, pseudonimu, XP i obrazu przekazanego w JSON jako `raw_image_base64`. |
-| `GET` | `/api/tts?text=...` | Synteza mowy do WAV; od 1 do 2000 znaków. |
+| `GET` | `/api/tts?text=...&lang=pl\|en` | Synteza mowy do WAV (PL / EN); od 1 do 2000 znaków. |
 | `GET` | `/static/images/{nazwa}` | Pobranie zapisanego zdjęcia. |
 
 Odpowiedź detekcji zawiera `model`, `detections`, `artifact`
@@ -318,7 +330,7 @@ docker compose run --rm --no-deps -e DATA_DIR=/tmp/skaner-tests `
 | --- | --- |
 | `frontend/src/pages/` | Skaner i Ranking Odkrywców. |
 | `frontend/src/components/` | Zadania edukacyjne, maskotka, ilustracje i sekcja autorów. |
-| `frontend/src/constants/`, `frontend/src/utils/` | Modele, treści misji, punktacja, narracja i efekty dźwiękowe. |
+| `frontend/src/constants/`, `frontend/src/utils/` | Modele, treści misji, tłumaczenia PL/EN (`i18n.ts`), punktacja, narracja i efekty dźwiękowe. |
 | `frontend/tests/` | Testy frontendu oparte na `node:test`. |
 | `backend/main.py` | Endpointy API i orkiestracja analizy. |
 | `backend/yolo_ai.py`, `backend/yolox_ai.py` | Adaptery detektorów. |
@@ -333,8 +345,10 @@ docker compose run --rm --no-deps -e DATA_DIR=/tmp/skaner-tests `
 - Wskaźnik pewności detektora nie jest gwarancją poprawności ani pomiarem
   dokładności całej aplikacji. Ścieżka identyfikacji przez LLM ustawia
   zastępczą wartość `0.75`; nie jest ona zmierzoną pewnością tego modelu.
-- Sprawdzanie odpowiedzi w zadaniu przewidywania opiera się na słowniku
-  nazw i aliasów dla dziesięciu kategorii; nie ocenia dowolnej odpowiedzi przez LLM.
+- Sprawdzanie odpowiedzi w zadaniu przewidywania opiera się na dwujęzycznym
+  słowniku wszystkich 80 klas COCO (z rozszerzonymi synonimami dla 10 głównych
+  kategorii) oraz dopasowaniu etykiety zwróconej przez fallback wizyjny; nie
+  ocenia dowolnej odpowiedzi przez osobne zapytanie LLM.
 - EigenCAM pokazuje aktywacje, a nie dowód przyczynowy decyzji. Dla YOLOv8n
   i YOLO11n mapa pochodzi z osobnego YOLOv8m. Animacja warstw sieci
   w interfejsie jest ilustracją edukacyjną, nie odczytem wszystkich neuronów.
