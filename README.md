@@ -344,7 +344,7 @@ docker compose run --rm --no-deps -e DATA_DIR=/tmp/skaner-tests `
 
 - Wskaźnik pewności detektora nie jest gwarancją poprawności ani pomiarem
   dokładności całej aplikacji. Ścieżka identyfikacji przez LLM ustawia
-  zastępczą wartość `0.75`; nie jest ona zmierzoną pewnością tego modelu.
+  zastępczą wartość `0.75`; nie jest ona zmierzoną pewnością tego modelu przy braku internetu.
 - Sprawdzanie odpowiedzi w zadaniu przewidywania opiera się na dwujęzycznym
   słowniku wszystkich 80 klas COCO (z rozszerzonymi synonimami dla 10 głównych
   kategorii) oraz dopasowaniu etykiety zwróconej przez fallback wizyjny; nie
