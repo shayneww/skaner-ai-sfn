@@ -1,35 +1,73 @@
-```yaml
-file: README.md
-updated: 2026-12-04
-scope: opis projektu, zespół, architektura, uruchomienie i ograniczenia
-```
-
 # Skaner AI
 
-Interaktywna aplikacja edukacyjna przygotowana na Śląski Festiwal Nauki.
-Łączy obraz z kamery, rozpoznawanie przedmiotów, wizualizację aktywacji sieci
+> 🇵🇱 **Polski** | 🇬🇧 **[English version (README.en.md)](README.en.md)**
+
+Interaktywna aplikacja edukacyjna przygotowana i zaprezentowana na **Śląskim Festiwalu Nauki w Katowicach** (*„Łowcy artefaktów - interaktywna misja z AI”*, Uniwersytet Śląski).
+Łączy obraz z kamery ("skaner AI"), rozpoznawanie przedmiotów ("odkryć, artefaktów"), wizualizację aktywacji sieci
 neuronowej i generowanie fantastycznych Kart Odkrywców. Uczestnik przechodzi
 kosmiczną misję z robotem-przewodnikiem, rozwiązuje zadania o AI i zapisuje
-swoje znalezisko w rankingu.
+swoje znalezisko w rankingu (podczas festiwalu uczestnicy zeskanowali blisko 150 przedmiotów i rysunków).
 
-Projekt pokazuje różnice między detekcją obiektu, wizualizacją aktywacji
+Projekt ten to przede wszystkim zabawa naukowa mająca na celu w przyjemny w odbiorze sposób pokazać różnice między detekcją obiektu, wizualizacją aktywacji
 modelu i tekstem wygenerowanym przez model językowy. Nie jest narzędziem
 do naukowej identyfikacji przedmiotów ani pomiaru ich właściwości.
+
+![Skaner AI na Śląskim Festiwalu Nauki, etap rozpoznawania obiektu i weryfikacji pewności modelu](docs/images/pl-object-recognition.jpg)
+
+## Spis treści
+
+- [Galeria z produkcji (Śląski Festiwal Nauki)](#galeria-z-produkcji-śląski-festiwal-nauki)
+- [Zespół](#zespół)
+- [Przemyślenia po festiwalu](#przemyślenia-po-festiwalu)
+- [Funkcje](#funkcje)
+- [Architektura](#architektura)
+- [Uruchomienie przez Docker](#uruchomienie-przez-docker)
+- [API](#api)
+- [Praca nad frontendem i testy](#praca-nad-frontendem-i-testy)
+- [Struktura projektu](#struktura-projektu)
+- [Ograniczenia](#ograniczenia)
+- [Licencja](#licencja)
+
+## Galeria z produkcji (Śląski Festiwal Nauki)
+
+![Wyjaśnienie decyzji, mapa ciepła EigenCAM z interaktywnym suwakiem porównania i quizem](docs/images/pl-eigencam-heatmap.jpg)
+
+| Karta Odkrywcy (odręczny rysunek uczestnika) | Stanowisko sprzętowe skanera | Oznaczenie stanowiska na ŚFN |
+| :---: | :---: | :---: |
+| ![Karta Odkrywcy - "Kosmiczny Mruczek Galaktyczny"](docs/images/pl-explorer-card-modal.jpg) | ![Fizyczne stanowisko skanera z kamerą, oświetleniem LED i obiektami testowymi](docs/images/festival-scanner-rig.jpg) | ![Tablica stanowiska Łowcy artefaktów - interaktywna misja z AI](docs/images/festival-stand-sign.jpg) |
+| *Karta „Kosmiczny Mruczek Galaktyczny” (+190 XP) wygenerowana na żywo z rysunku kota.* | *Własny statyw z kamerą, doświetleniem LED, strefą skanowania i rekwizytami testowymi.* | *Stanowisko Uniwersytetu Śląskiego w strefie Nauk Ścisłych na ŚFN Katowice.* |
 
 ## Zespół
 
 | Osoba | Rola projektowa |
 | --- | --- |
 | Natalia Balicka | Technical Lead, Project Manager, Full Stack Developer & AI Engineer |
-| Jakub Adamczyk | Project Initiator, Full Stack Developer & Hardware Specialist |
+| Jakub Adamczyk | Project Initiator, Full Stack Developer & Hardware and Backend Specialist |
 | Zuzanna Jasiak | Marketing & Event Coordinator, Frontend Contributor |
 
 Informacje o autorach są także w [AUTHORS.md](AUTHORS.md) i w sekcji
 **Autorzy i licencja** dostępnej w nagłówku aplikacji.
 
+## Przemyślenia po festiwalu
+
+Udział w Śląskim Festiwalu Nauki okazał się dla nas ogromnym sukcesem i świetnym sprawdzianem aplikacji w prawdziwych warunkach produkcyjnych:
+
+- **Skala i zaangażowanie uczestników:** przez całe nasze stanowisko (wraz ze strefą towarzyszącą z plakatami, rysowaniem i naklejkami z wybitnymi naukowcami) przewinęło się kilka tysięcy odwiedzających, a kilkaset osób aktywnie wzięło udział w głównej misji ze skanerem. Wiele osób grało wspólnie (rodzice z dziećmi, nauczyciele z grupami, znajomi), co przełożyło się na blisko 150 zapisanych skanów w rankingu. Dodatkowo odbyliśmy kilkanaście bardzo ciekawych rozmów z osobami technicznymi o architekturze systemu, lokalnych modelach i tym, jak AI działa pod maską.
+- **Zaskoczenie niezależnie od wieku:** stanowisko przyciągało nie tylko dzieci, ale też dorosłych, seniorów i pasjonatów technologii. Największą satysfakcję dawały naturalne reakcje w stylu *"o, naprawdę tak to działa?"* czy *"oo, to w taki sposób AI widzi nasze obrazy?"*.
+- **Pomyłki i halucynacje jako cenna lekcja:** przy nietypowych przedmiotach model potrafił się pomylić lub wygenerować zabawną halucynację. Dla większości uczestników była to świetna ilustracja tego, że AI nie jest nieomylne, a gdy ktoś pytał *"jak to, przecież AI zawsze dobrze działa?"*, mogliśmy wprost wyjaśnić nasze założenie: celowo nie opieraliśmy skanera o potężny komercyjny model w chmurze, lecz o lekkie modele lokalne (główną rolę gra YOLO, a dopiero potem lokalna Ollama lub Gemini API), żeby pokazać realne możliwości lokalnego AI i nauczyć zdrowego dystansu do jego odpowiedzi.
+- **Co zrobiło największą furorę:** oprócz samej mapy ciepła i rozróżniania faktów od halucynacji, absolutnym hitem okazała się cała oprawa stanowiska przygotowana przez Zuzannę Jasiak (certyfikaty odkrywcy, nasze plakaty edukacyjne, wydziałowe naklejki ze słynnymi naukowcami, kartki do rysowania własnych odkryć oraz gotowe pluszaki do skanowania). Ogromnie bawiły też specjalnie „ukosmicznione” przez LLM Karty Odkrywców (np. *"Kosmiczny Mruczek Galaktyczny"* czy po angielsku *"Harmonic Echoes of Xylos"*) oraz elementy grywalizacji: wspólne sprawdzanie rankingu (*"kto jest pierwszy?"*, *"o łał, jestem wysoko!"*), wpisywanie własnej ksywki i przeglądanie odkryć innych uczestników.
+
+### Wnioski na kolejną edycję
+
+Praca na żywo z setkami odwiedzających pokazała też kilka konkretnych rzeczy, które przy następnej edycji zrobilibyśmy jeszcze lepiej:
+
+- **Uproszczenie etapu „Aktywacja neuronów”:** interaktywne klikanie kroków `1 -> 2 -> 3` wydłużało kolejkę i było dla młodszych dzieci najmniej intuicyjne. Znacznie lepiej i szybciej trafiały do wyobraźni mapa ciepła EigenCAM oraz zadanie z odróżnianiem faktów od halucynacji, więc w kolejnej wersji ten etap najpewniej byśmy usunęli.
+- **Skupienie na głównej ścieżce zamiast Kącika Odkrywcy:** Kącik Odkrywcy w menu głównym podobał się osobom, które go przetestowały, jednak w pełnym atrakcji środowisku festiwalowym większość odwiedzających od razu przechodziła do sedna - skanowania z AI i wpisu do rankingu. W przyszłości postawilibyśmy jeszcze mocniej na maksymalnie przejrzystą ścieżkę główną.
+- **Większa kontrola nad autowyzwalaczem:** automatyczne zdjęcie po 5 sekundach bezruchu robiło świetne, „magiczne” wrażenie, ale gdy chcieliśmy na spokojnie omówić z uczestnikiem wybór jednego z 3 modeli detekcji, natychmiastowy start odliczania po położeniu przedmiotu potrafił przeszkadzać. Prosty przełącznik trybu (auto / ręczny) albo wybór modelu przed aktywacją timera rozwiązałby ten problem idealnie.
+
 ## Funkcje
 
-- Dwujęzyczny interfejs (**Polski / English**) przełączany w menu początkowym —
+- Dwujęzyczny interfejs (**Polski / English**) przełączany w menu początkowym -
   obejmuje wszystkie komunikaty UI, dwujęzyczne słowniki klas YOLO, narrację TTS
   oraz język generowanych Kart Odkrywców (bez tłumaczenia wcześniej zapisanych
   kart w rankingu).
@@ -47,7 +85,7 @@ Informacje o autorach są także w [AUTHORS.md](AUTHORS.md) i w sekcji
   dźwiękowe Web Audio.
 - Karty Odkrywców, punkty XP, pseudonimy uczestników i Ranking Odkrywców
   z płynną nawigacją na jednym monitorze i podświetleniem świeżo zeskanowanego
-  skarbu.
+  odkrycia.
 
 ### Przebieg misji
 
@@ -63,11 +101,10 @@ Karta jest zapisywana automatycznie po jej pokazaniu, z aktualnym pseudonimem
 nieudaną próbę. Wraz z kartą do rankingu trafia wykonane zdjęcie.
 
 Wynik XP to punkty karty zwrócone przez backend (w przedziałach rzadkości
-50–500 XP) oraz maksymalnie **75 XP** bonusu edukacyjnego: **+25 XP** za trafne
+50-500 XP) oraz maksymalnie **75 XP** bonusu edukacyjnego: **+25 XP** za trafne
 przewidywanie przedmiotu (dla wszystkich 80 klas COCO w języku polskim
 i angielskim oraz obiektów zidentyfikowanych przez fallback wizyjny) oraz po
 **+10 XP** za każde rozwiązane interaktywne zadanie naukowe (do 5 zadań).
-Pole `bonus_xp` zwracane przez LLM nie jest doliczane do rankingu.
 
 ## Architektura
 
@@ -76,7 +113,7 @@ Pole `bonus_xp` zwracane przez LLM nie jest doliczane do rankingu.
 | Frontend | React, TypeScript, Vite, Tailwind CSS | Kamera, przebieg misji, zadania, karty, ranking i odtwarzanie narracji. |
 | Backend | Python 3.12, FastAPI, Pydantic | API detekcji, generowanie kart, EigenCAM, synteza mowy i zapis wyników. |
 | Analiza obrazu | PyTorch, Ultralytics, LibreYOLO, OpenCV, `grad-cam` | Detekcja obiektów i obliczanie map EigenCAM. |
-| Modele językowe | Gemini API, Ollama z Gemma 3 | Generowanie opisów i dodatkowa identyfikacja obrazu. |
+| Modele językowe | Ollama z Gemma 3, Gemini API | Generowanie opisów i dodatkowa identyfikacja obrazu. |
 | Lektor | Supertonic 3, ONNX Runtime | Lokalna synteza mowy (PL i EN). |
 | Udostępnianie | Nginx, Docker Compose | Serwowanie frontendu i przekazywanie żądań API do backendu. |
 | Dane | JSON i pliki obrazów | Ranking w `leaderboard.json`, zdjęcia w `static/images/`. |
@@ -155,23 +192,6 @@ odtwarza odpowiedź. Kolejka porządkuje wypowiedzi i zmienia ich zakres przy
 przejściu między etapami misji. Efekty dźwiękowe są tworzone lokalnie przez
 Web Audio.
 
-### Granice usług i przechowywanie danych
-
-| Miejsce | Przechowywana zawartość | Cykl życia |
-| --- | --- | --- |
-| Przeglądarka | Stan misji, wykonane zdjęcie, odpowiedzi i aktualna karta. | Bieżąca sesja interfejsu; zapis rankingu wymaga żądania API. |
-| Obraz backendu | Kod Python, biblioteki, trzy pliki wag Ultralytics i pobrane wagi YOLOX-Tiny. | Zmiana kodu lub tych wag wymaga przebudowy obrazu. |
-| `backend_data`, katalog `/data` | `leaderboard.json`, `static/images/` i cache `supertonic3/`. | Nazwany wolumen, zachowywany przy odtworzeniu kontenera. |
-| `ollama_models`, katalog `/root/.ollama` | Modele pobrane przez Ollama. | Nazwany wolumen, wykorzystywany przy kolejnych uruchomieniach. |
-| Gemini API | Dane przekazywane w żądaniach do zewnętrznej usługi. | Przetwarzanie zgodnie z konfiguracją i warunkami usługi. |
-
-Backend jest jednym procesem aplikacji uruchomionym przez Uvicorn z jednym
-workerem. Detekcja, obliczanie EigenCAM i synteza mowy są częścią tego serwisu;
-Ollama działa w osobnym kontenerze. Compose uruchamia zależności w kolejności
-Ollama → backend → frontend, czekając na ich testy zdrowia.
-Test zdrowia backendu sprawdza odpowiedź `/api/status`, a nie pełne
-przetwarzanie zdjęcia przez wszystkie modele.
-
 ### Modele AI
 
 | Zastosowanie | Model / identyfikator | Sposób użycia |
@@ -224,7 +244,7 @@ Budowa backendu wymaga plików `backend/yolov8n.pt`, `backend/yolo11n.pt`
 i `backend/yolov8m.pt`, obecnych w śledzonych plikach repozytorium.
 YOLOX-Tiny jest pobierany przez `backend/download_yolox.py` podczas budowy,
 z przypiętej rewizji i z kontrolą SHA-256. Ollama pobiera Gemma przy pierwszym
-starcie, a Supertonic — przy pierwszej syntezie mowy. Ten etap może potrwać.
+starcie, a Supertonic - przy pierwszej syntezie mowy. Ten etap może potrwać.
 
 Szczegółowa obsługa Dockera: [DOCKER.md](DOCKER.md).
 
@@ -245,28 +265,21 @@ if (-not (Test-Path -LiteralPath .env)) {
 | `FRONTEND_PORT` | `8080` | Port strony na hoście. |
 | `OLLAMA_MODEL` | `gemma3:4b` | Model pobierany i obsługiwany przez Ollama. |
 | `GEMINI_API_KEY` | pusta wartość | Opcjonalny klucz do Gemini; bez niego backend korzysta ze ścieżki lokalnej. |
-| `SUPERTONIC_VOICE` | `F1` | Głos lektora; dostępne `F1`–`F5` oraz `M1`–`M5`. |
+| `SUPERTONIC_VOICE` | `F1` | Głos lektora; dostępne `F1`-`F5` oraz `M1`-`M5`. |
 
 Compose czyta główny `.env`, nie `backend/.env`. Nie zapisuj kluczy API
 w kodzie ani w repozytorium. Po zmianie konfiguracji ponów `docker compose up -d`.
 Zmiana `OLLAMA_MODEL` wymaga modelu zgodnego z używanymi żądaniami,
 w tym obsługą obrazu w ścieżce identyfikacji.
 
-### Logi, zatrzymanie i dane
+### Logi i zatrzymanie
 
 ```powershell
 docker compose logs --tail 100
 docker compose stop
 ```
 
-- `backend_data` przechowuje ranking, zdjęcia i pobrane zasoby Supertonic.
-- `ollama_models` przechowuje modele Ollama.
-- `docker compose stop` zatrzymuje usługi bez usuwania danych.
-- `docker compose down` zachowuje nazwane wolumeny; opcja `-v` usuwa je wraz z danymi.
-- Lokalny ranking spoza Dockera nie jest automatycznie importowany do wolumenu.
-
-Kamera działa przez `localhost`; dostęp do niej z innego komputera przez
-adres sieciowy wymaga bezpiecznego kontekstu HTTPS i zgody przeglądarki.
+Dane rankingu, zdjęcia i cache Supertonic zapisywane są w wolumenie `backend_data`, a modele Ollamy w `ollama_models` (`docker compose stop` oraz `docker compose down` bez flagi `-v` zachowują dane). Więcej poleceń operacyjnych znajduje się w [DOCKER.md](DOCKER.md).
 
 ## API
 
@@ -339,6 +352,7 @@ docker compose run --rm --no-deps -e DATA_DIR=/tmp/skaner-tests `
 | `backend/tts_ai.py`, `backend/database.py` | Lektor i zapis rankingu. |
 | `backend/download_yolox.py`, `backend/tests/` | Pobieranie przypiętych wag YOLOX i testy backendu. |
 | `docker/ollama/`, `compose.yaml` | Uruchamianie usług i przechowywanie modeli. |
+| `docs/images/` | Zoptymalizowane zdjęcia ze stanowiska festiwalowego dla obu wersji README. |
 
 ## Ograniczenia
 
@@ -371,4 +385,4 @@ Pełny tekst: [LICENSE](LICENSE). Dodatkowe warunki: [NOTICE](NOTICE).
 AGPL pozwala kopiować, modyfikować i wykorzystywać kod komercyjnie zgodnie
 z jej warunkami, w tym obowiązkami dotyczącymi źródeł i oznaczeń autorstwa.
 Biblioteki, modele, logo i pozostałe cudze zasoby zachowują własne prawa
-i warunki — szczegóły w [MODEL-LICENSES.pl.md](MODEL-LICENSES.pl.md).
+i warunki - szczegóły w [MODEL-LICENSES.pl.md](MODEL-LICENSES.pl.md).
