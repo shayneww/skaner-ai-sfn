@@ -42,11 +42,11 @@ Above all, this project is an approachable science game designed to show the dif
 
 ## Team
 
-| Member | Project Role |
-| --- | --- |
-| Natalia Balicka | Technical Lead, Project Manager, Full Stack Developer & AI Engineer |
-| Jakub Adamczyk | Project Initiator, Full Stack Developer & Hardware and Backend Specialist |
-| Zuzanna Jasiak | Marketing & Event Coordinator, Frontend Contributor |
+| Member | GitHub | Project Role |
+| --- | --- | --- |
+| Natalia Balicka | [@balickanatalka](https://github.com/balickanatalka) | Technical Lead, Project Manager, Full Stack Developer & AI Engineer |
+| Jakub Adamczyk | [@shayneww](https://github.com/shayneww) | Project Initiator, Full Stack Developer & Hardware and Backend Specialist |
+| Zuzanna Jasiak | [@zjasiak](https://github.com/zjasiak) | Marketing & Event Coordinator, Frontend Contributor |
 
 Author attribution is also available in [AUTHORS.md](AUTHORS.md) and in the **Authors & License** modal in the application header.
 
