@@ -42,7 +42,7 @@ do naukowej identyfikacji przedmiotów ani pomiaru ich właściwości.
 | Osoba | GitHub | Rola projektowa |
 | --- | --- | --- |
 | Natalia Balicka | [@balickanatalka](https://github.com/balickanatalka) | Technical Lead, Project Manager, Full Stack Developer & AI Engineer |
-| Jakub Adamczyk | [@shayneww](https://github.com/shayneww) | Project Initiator, Full Stack Developer (Backend Focus) & Hardware |
+| Jakub Adamczyk | [@shayneww](https://github.com/shayneww) | Project Initiator, Full Stack Developer (Backend Focus) & Hardware Specialist|
 | Zuzanna Jasiak | [@zjasiak](https://github.com/zjasiak) | Marketing & Event Coordinator, Frontend Contributor |
 
 Informacje o autorach są także w [AUTHORS.md](AUTHORS.md) i w sekcji
