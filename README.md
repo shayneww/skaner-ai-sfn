@@ -18,6 +18,7 @@ do naukowej identyfikacji przedmiotów ani pomiaru ich właściwości.
 
 - [Galeria z produkcji (Śląski Festiwal Nauki)](#galeria-z-produkcji-śląski-festiwal-nauki)
 - [Zespół](#zespół)
+- [Wykorzystanie AI przy tworzeniu projektu](#wykorzystanie-ai-przy-tworzeniu-projektu)
 - [Przemyślenia po festiwalu](#przemyślenia-po-festiwalu)
 - [Funkcje](#funkcje)
 - [Architektura](#architektura)
@@ -47,6 +48,18 @@ do naukowej identyfikacji przedmiotów ani pomiaru ich właściwości.
 
 Informacje o autorach są także w [AUTHORS.md](AUTHORS.md) i w sekcji
 **Autorzy i licencja** dostępnej w nagłówku aplikacji.
+
+## Wykorzystanie AI przy tworzeniu projektu
+
+Projekt Skaner AI zrealizowano z wykorzystaniem narzędzi generatywnej
+sztucznej inteligencji, w tym do tworzenia i modyfikowania kodu źródłowego
+oraz dokumentacji. Repozytorium zawiera zatem materiały powstałe z udziałem AI.
+Decyzje o przyjęciu i wykorzystaniu tych materiałów podejmuje zespół projektu.
+
+Ta informacja dotyczy procesu realizacji projektu. Modele AI działające
+w aplikacji oraz ich ograniczenia opisano w dalszych sekcjach README.
+Nota nie zmienia warunków licencji projektu ani komponentów osób trzecich
+i nie zastępuje wymaganych informacji o ich autorach i licencjach.
 
 ## Przemyślenia po festiwalu
 
